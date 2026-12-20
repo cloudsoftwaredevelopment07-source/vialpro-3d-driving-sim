@@ -68,7 +68,7 @@
     {
       "id": "M2",
       "title": "Sistema de Tráfico IA (IDM + MOBIL + Semáforos + Peatones) y Evaluador Vial DGT/MSF/Smith",
-      "status": "not_started",
+      "status": "verified",
       "dependencies": [
         "M1"
       ],
@@ -87,7 +87,7 @@
         "npm run build",
         "npm run verify:checkpoint"
       ],
-      "verifiedAt": null
+      "verifiedAt": "2026-12-20T18:22:45Z"
     },
     {
       "id": "M3",

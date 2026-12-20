@@ -31,6 +31,17 @@ export interface DrivingFaultEvent {
   speedKmh: number;
 }
 
+export interface SifNearMissEvent {
+  readonly id: string;
+  readonly timestampS: number;
+  readonly ttcSeconds: number;
+  readonly headwaySeconds: number;
+  readonly riskLevel: 'warning' | 'critical_sif';
+  readonly reason: string;
+  readonly positionX: number;
+  readonly positionZ: number;
+}
+
 export interface CompetencyBreakdown {
   theoryInspection: number;
   mechanicalControl: number;

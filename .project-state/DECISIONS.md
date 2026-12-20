@@ -35,3 +35,11 @@ Formato: `ADR-XXX | Fecha | Estado | Decisión`. Cualquier cambio al contrato t�
   - Calibrar inercia rotacional equivalente `gammaRot = 1.03` y `crr = 0.012` para obtener rollback `~0.51 m` en `1.0 s` sobre rampa del 12 %.
   - En `MotorcycleDynamics.ts`, aplicar fórmula cerrada de Cossalter `Δφ = arcsin((r_c / (h_CG - r_c)) * sin(φ_ideal))` para neumático de `150 mm` y hundimiento de horquilla `0.032 m/g` para situar la transferencia de frenada firme en `70/30–80/20` y el límite stoppie en `1.03 g`.
   - Añadir `resolve: { dedupe: ['three'], alias: [...] }` y `test.server.deps.inline` en `vite.config.ts` para forzar la resolución de `three` a la raíz `0.169.0` en el bundle de Vite. En Vitest/jsdom se conserva un aviso residual benigno proveniente de `stats-gl`/CJS; no afecta el build ni las pruebas.
+
+## ADR-007 | 2026-12-20 | Aceptada | Tráfico IA IDM/MOBIL Balístico y Auditoría DGT con Escalado por Episodio
+- **Contexto**: M2 requiere simulación de tráfico IA libre de colisiones en cola, respeto estricto de semáforos y pasos de cebra, adelantamiento seguro MOBIL en autopista 2x2 y auditoría normativa DGT marzo 2026 / MSF / Smith sin falsos duplicados por frame.
+- **Decisión**:
+  - Integrar velocidades IDM con fórmula balística exacta de Treiber (`v >= 0`), manejo explícito de `desiredSpeedMs <= 0.01` y snap limpio a `0 m/s` ante semáforo rojo/paso peatonal para eliminar arrastre asintótico residual.
+  - Exigir en `evaluateMobilLaneChange` holgura física delantera/trasera `>= 4.5 m` y desaceleración del nuevo seguidor `>= -4.0 m/s²` antes de evaluar incentivo con cortesía `0.35` y sesgo de carril derecho `0.15 m/s²`.
+  - Mantener ventana de despeje todo-rojo de `1 s` entre fases ortogonales `tl-ns` y `tl-ew` (`ciclo 40 s`) en `RoadGraph.ts`.
+  - Implementar en `DrivingAuditor.ts` escalado in-place por episodio (`speeding`: `L -> D -> E`; `headlights`: `L -> D`), histeresis por cooldown para eventos discretos y detección de cuasi-accidentes `SIF` (`TTC <= 0.9 s` -> `E`, `<= 1.8 s` -> `D`).

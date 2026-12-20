@@ -54,3 +54,25 @@
   - Leer `AGENTS.md`, `.project-state/CONTRACT.md`, `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` y últimas 80 líneas de `.project-state/PROGRESS_LOG.md`.
   - Ejecutar `git status && npm run verify:checkpoint`.
   - Seleccionar **M2 — Sistema de Tráfico IA (IDM + MOBIL + Semáforos + Peatones) y Evaluador Vial DGT/MSF/Smith**, marcarlo `in_progress`, implementar `src/core/traffic/{RoadGraph,IdmMobilSolver,PedestrianAI}.ts`, `src/core/evaluation/{DrivingAuditor,ScoringEngine}.ts` y `src/__tests__/m2-traffic-evaluation.test.ts`.
+
+### [2026-12-20T18:22:45Z] Hito M2 VERIFIED — Sistema de Tráfico IA (IDM + MOBIL + Semáforos + Peatones) y Evaluador Vial DGT/MSF/Smith
+- **Sesión / Rol**: Sesión de Continuación / Relevo (CASO B) — Antigravity
+- **Verificación heredada**: `git status` limpio en `d47c51d`; `npm run verify:checkpoint` EXIT 0 (`M0` + `M1` verificados, 12/12 tests).
+- **Archivos creados/editados**:
+  - Editados: `src/types/traffic.ts` (extensión aditiva con `LaneSegment`, `TrafficSignalConfig`, `CrosswalkSpec` y campos opcionales en `TrafficVehicleState`), `src/types/evaluation.ts` (`SifNearMissEvent`).
+  - Creados: `src/core/traffic/{RoadGraph,IdmMobilSolver,PedestrianAI,index}.ts`, `src/core/evaluation/{ScoringEngine,DrivingAuditor,index}.ts`, `src/__tests__/m2-traffic-evaluation.test.ts`.
+  - Checkpoints actualizados: `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` (`ADR-007`), `.project-state/PROGRESS_LOG.md`.
+- **Resultados reales de puertas de verificación**:
+  - `npx tsc --noEmit`: EXIT 0 (0 errores TypeScript strict).
+  - `npm test`: EXIT 0 — `Test Files  3 passed (3)`, `Tests  20 passed (20)` (`m1-physics.test.ts` 7/7 en `77ms`, `m2-traffic-evaluation.test.ts` 8/8 en `134ms`, `m0-bootstrap.test.tsx` 5/5 en `537ms`). Nota: persiste aviso benigno de jsdom `WARNING: Multiple instances of Three.js being imported.` por `stats-gl@2.4.2` anidado.
+  - `npm run build`: EXIT 0 — `✓ 2530 modules transformed`, `✓ built in 11.54s` (`dist/index.html 0.91 kB`, `dist/assets/index-CR5KY-q1.css 13.01 kB`, `dist/assets/rapier-vendor-Cs3fyuOH.js 0.04 kB`, `dist/assets/index-r_viULgb.js 137.50 kB`, `dist/assets/three-vendor-C9SMUXHD.js 1,018.36 kB` / gzip `286.06 kB`).
+  - `/browser`: no requerido en M2 (módulos puros TS sin cambios en UI ni escena 3D; el ajuste del `<header>` a `1280px` queda agendado para M4/M5).
+  - `npm run verify:checkpoint`: se ejecuta a continuación para sellar el hito antes del commit.
+- **Hallazgos corregidos durante M2**:
+  - Se amplió la anotación de `nextState` en `PedestrianAI.ts` para cumplir narrowing estricto de TypeScript y se habilitó avance inmediato al pasar de `'waiting'` a `'crossing'`.
+  - En `IdmMobilSolver.ts` se corrigió el manejo explícito de `desiredSpeedMs <= 0.01` (antes se acotaba a `0.5 m/s` provocando avance fantasma del líder detenido) y se agregó snap a `0 m/s` para eliminar deriva residual `< 0.05 m/s` en semáforos rojos.
+  - En `m2-traffic-evaluation.test.ts` test 7 se enviaron 5 frames de `0.5 s` en lugar de un único salto de `2.5 s` para respetar el clamp de seguridad `dt <= 1.0` en `DrivingAuditor`.
+- **Primer paso del próximo turno (CASO B)**:
+  - Leer `AGENTS.md`, `.project-state/CONTRACT.md`, `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` y últimas 80 líneas de `.project-state/PROGRESS_LOG.md`.
+  - Ejecutar `git status && npm run verify:checkpoint`.
+  - Seleccionar **M3 — Pipeline PBR Procedural (Sobel OpenGL +Y), Audio Procedural (Web Audio API) y Controles Híbridos**, marcarlo `in_progress`, implementar `src/core/graphics/ProceduralPBR.ts`, `src/core/audio/SoundEngine.ts`, `src/core/input/{InputManager,WheelCalibrator}.ts` y `src/__tests__/m3-pbr-audio-input.test.ts`.
