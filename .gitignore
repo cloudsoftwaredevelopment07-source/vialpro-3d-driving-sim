@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local environment secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Vercel local state
+.vercel/
+
+# Testing & caches
+coverage/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+.DS_Store
+
+# NOTE: .project-state/ is intentionally tracked in Git for multi-session relay.

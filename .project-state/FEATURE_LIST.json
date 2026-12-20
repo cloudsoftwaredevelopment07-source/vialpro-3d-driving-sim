@@ -1,0 +1,254 @@
+{
+  "project": "VialPro 3D",
+  "version": "0.1.0",
+  "contractPath": ".project-state/CONTRACT.md",
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "Bootstrap, Harness Persistente y Config Vercel",
+      "status": "verified",
+      "dependencies": [],
+      "summary": "Proyecto Vite + React 18 + TS strict + Tailwind + R3F + Drei + Rapier + Zustand + Dexie + Vitest; vercel.json (bloqueo 404 a .env/.git antes del SPA rewrite); AGENTS.md, .project-state/* y scripts/verify-checkpoint.mjs; primer test smoke verde y npm run build exitoso.",
+      "deliverables": [
+        "package.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "tailwind.config.js",
+        "postcss.config.js",
+        "vercel.json",
+        "public/404.html",
+        "AGENTS.md",
+        ".project-state/CONTRACT.md",
+        ".project-state/FEATURE_LIST.json",
+        ".project-state/PROGRESS_LOG.md",
+        ".project-state/DECISIONS.md",
+        "scripts/verify-checkpoint.mjs",
+        "src/types/*",
+        "src/core/sim/liveSimState.ts",
+        "src/store/useVialStore.ts",
+        "src/core/persistence/dbHealth.ts",
+        "src/components/simulator/BootstrapPreviewCanvas.tsx",
+        "src/components/layout/AppShell.tsx",
+        "src/__tests__/m0-bootstrap.test.tsx"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": "2026-12-20T17:48:50Z"
+    },
+    {
+      "id": "M1",
+      "title": "Motor Físico Vehicular Puro (4 Ruedas + Transmisión/Embrague + Motocicleta Single-Track)",
+      "status": "not_started",
+      "dependencies": [
+        "M0"
+      ],
+      "summary": "Solver determinístico sub-stepped (240 Hz) en src/core/physics/ (DrivetrainEngine, TirePacejka, FourWheelDynamics, MotorcycleDynamics, SurfaceMap) + src/data/vehicles.ts. Suite Vitest verificando: SSF Hilux vacía (1.14±0.03) vs. cargada +850 kg (0.99±0.03), calado de embrague, retención y rollback (~0.51 m en 1 s) en pendiente 12%, inclinación de moto con corrección Cossalter, transferencia de frenado 70/30–80/20, límite stoppie (~1.03 g) y pérdida de margen de frenado en curva sobre pintura/grava (mu=0.35).",
+      "deliverables": [
+        "src/data/vehicles.ts",
+        "src/core/physics/SurfaceMap.ts",
+        "src/core/physics/TirePacejka.ts",
+        "src/core/physics/DrivetrainEngine.ts",
+        "src/core/physics/FourWheelDynamics.ts",
+        "src/core/physics/MotorcycleDynamics.ts",
+        "src/__tests__/m1-physics.test.ts"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M2",
+      "title": "Sistema de Tráfico IA (IDM + MOBIL + Semáforos + Peatones) y Evaluador Vial DGT/MSF/Smith",
+      "status": "not_started",
+      "dependencies": [
+        "M1"
+      ],
+      "summary": "RoadGraph, IdmMobilSolver, PedestrianAI, DrivingAuditor y ScoringEngine. Suite Vitest probando: ausencia de colisiones traseras en cola IDM, detención ante semáforo rojo, matriz exacta de suspenso DGT (circuito cerrado vs. circulación), escalado por velocidad/calado y detección de cuasi-accidentes SIF/TTC.",
+      "deliverables": [
+        "src/core/traffic/RoadGraph.ts",
+        "src/core/traffic/IdmMobilSolver.ts",
+        "src/core/traffic/PedestrianAI.ts",
+        "src/core/evaluation/DrivingAuditor.ts",
+        "src/core/evaluation/ScoringEngine.ts",
+        "src/__tests__/m2-traffic-evaluation.test.ts"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M3",
+      "title": "Pipeline PBR Procedural (Sobel OpenGL +Y), Audio Procedural (Web Audio API) y Controles Híbridos",
+      "status": "not_started",
+      "dependencies": [
+        "M2"
+      ],
+      "summary": "ProceduralPBR.ts (asfalto seco/mojado, marcas viales, fachadas, vegetación, chapa, con NoColorSpace en normal/roughness), SoundEngine.ts (frecuencia de combustión por cilindros, turbo diésel, lluvia, llantas, claxon, intermitentes, calado), InputManager.ts y WheelCalibrator.ts (calibración guiada de 4 pasos para volantes G29/G920/Thrustmaster y mandos). Tests Vitest de normales Sobel +Y, zona muerta/ejes invertidos y frecuencias de encendido.",
+      "deliverables": [
+        "src/core/graphics/ProceduralPBR.ts",
+        "src/core/audio/SoundEngine.ts",
+        "src/core/input/InputManager.ts",
+        "src/core/input/WheelCalibrator.ts",
+        "src/__tests__/m3-pbr-audio-input.test.ts"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M4",
+      "title": "Escena 3D Unificada, Rigs de los 4 Vehículos y Cámaras/Espejos 60 FPS",
+      "status": "not_started",
+      "dependencies": [
+        "M3"
+      ],
+      "summary": "Mundo modular optimizado con InstancedMesh (Pista Cerrada con bandas paralelas, 5 jalones, conos DGT A2, cajones de estacionamiento, rampa 12%, zona mojada/grava; Zona Urbana con semáforos, rotonda y pasos de cebra; Tramo Autopista 2x2 carriles). Rigs 3D detallados para Sedán, SUV RAV4, Pick-Up Hilux/Chevy (con cargas visibles en batea y squat real de suspensión) y Motocicleta CB300R (inclinación, giro de horquilla/manillar, piloto articulado, guía de contramanillar y pata lateral). Cámaras (cabina/casco con retrovisores useFBO throttled, capó, tercera persona, cenital, órbita), clima Día/Atardecer/Noche + Seco/Lluvia (InstancedMesh lluvia + SpotLight sin sombra) y <PerformanceMonitor>. Verificación visual en /browser (0 errores consola).",
+      "deliverables": [
+        "src/components/simulator/WorldScene.tsx",
+        "src/components/simulator/VehicleRig.tsx",
+        "src/components/simulator/CameraAndMirrors.tsx",
+        "src/components/simulator/WeatherLighting.tsx"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M5",
+      "title": "Tráfico IA 3D en Vivo, Misiones Progresivas y HUD Profesional de Conducción",
+      "status": "not_started",
+      "dependencies": [
+        "M4"
+      ],
+      "summary": "Integración de vehículos IA y peatones sobre RoadGraph, 12 misiones progresivas (arranque en zona de fricción, circuito lento y rápido 25 s DGT A2, pendiente 12% con Hilux cargada, estacionamiento paralelo/batería, ciudad con lluvia/noche y examen final), HUD periférico limpio (tacómetro, marcha, barra de Zona de Fricción, medidor de inclinación/círculo de Kamm en moto o monitor SSF/LTR en SUV/Pick-Up, indicadores de intermitentes/luces/4x4/pata lateral, minimapa táctico 2D y alertas normativas). Verificar en /browser.",
+      "deliverables": [
+        "src/data/missions.ts",
+        "src/components/simulator/TrafficAgents3D.tsx",
+        "src/components/simulator/DrivingHUD.tsx",
+        "src/components/simulator/TacticalMinimap.tsx"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M6",
+      "title": "Aula Virtual Completa (8 Módulos, 24 Secciones, 48 Lecciones) y 4 Laboratorios Interactivos",
+      "status": "not_started",
+      "dependencies": [
+        "M5"
+      ],
+      "summary": "Contenido completo alineado a MSF, NHTSA/ADTSEA, Smith/SIPDE y DGT 2026 con selector de ruta (Motocicleta / Auto-SUV-PickUp / Integral), quizzes por módulo con explicaciones y 4 laboratorios interactivos: (1) Lab de Embrague y Zona de Fricción en vivo, (2) Lab de Física Vehicular (SSF/carga en batea y Contramanillar/Círculo de Kamm), (3) Lab de Inspección Pre-Operacional 3D/Interactiva (T-CLOCS moto + 360° auto/pick-up con 4 fallas ocultas), y (4) Lab de Escaneo Defensivo SIPDE/Smith y Prioridades en Intersección.",
+      "deliverables": [
+        "src/data/curriculum.ts",
+        "src/data/inspections.ts",
+        "src/components/classroom/VirtualClassroom.tsx",
+        "src/components/classroom/ClutchFrictionLab.tsx",
+        "src/components/classroom/PhysicsDynamicsLab.tsx",
+        "src/components/simulator/InspectionLabView.tsx",
+        "src/components/classroom/SipdeHazardLab.tsx"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M7",
+      "title": "Persistencia Dexie.js, Replay 3D Interactivo y Debriefing Diagnóstico",
+      "status": "not_started",
+      "dependencies": [
+        "M6"
+      ],
+      "summary": "ReplayRecorder.ts (Float32Array 10 Hz + pines de infracción), ProgressRepository.ts (IndexedDB con Dexie.js) y DebriefView.tsx con reproductor 3D multi-ángulo, timeline interactivo con salto directo a cada falta L/D/E, gráficas de telemetría (velocidad, RPM, freno delantero/trasero o embrague, LTR/inclinación) y recomendaciones correctivas. Tests Vitest de serialización/deserialización del buffer Replay.",
+      "deliverables": [
+        "src/core/replay/ReplayRecorder.ts",
+        "src/core/persistence/ProgressRepository.ts",
+        "src/components/debrief/DebriefView.tsx",
+        "src/__tests__/m7-replay-persistence.test.ts"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M8",
+      "title": "Centro de Certificación, Examen Final Integrador (Teórico + Práctico) y Reporte PDF",
+      "status": "not_started",
+      "dependencies": [
+        "M7"
+      ],
+      "summary": "Examen teórico aleatorio de 30 preguntas cubriendo M1–M8, modo Examen Práctico Oficial sin ayudas visuales (Circuito Cerrado + Circulación con veredicto DGT + Índice 0–100), generador de Reporte/Constancia imprimible en PDF (CertificateGenerator.ts) con historial de faltas y vehículo/transmisión evaluados, y modal de calibración de volante/gamepad accesible desde la barra superior.",
+      "deliverables": [
+        "src/core/reports/CertificateGenerator.ts",
+        "src/components/certification/CertificationCenter.tsx",
+        "src/components/simulator/WheelCalibratorModal.tsx"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    },
+    {
+      "id": "M9",
+      "title": "Auditoría de Rendimiento (60 FPS), Pulido UX, Pruebas E2E en /browser y Verificación Final de Producción",
+      "status": "not_started",
+      "dependencies": [
+        "M8"
+      ],
+      "summary": "Auditoría de draw calls (<150), liberación de recursos WebGL (dispose()), pruebas completas en /browser (Dashboard -> Aula Virtual -> Inspección -> Simulador con los 4 vehículos en día/noche/lluvia -> Replay 3D -> Examen/Reporte) con cero errores de consola, confirmación final de npm run verify:checkpoint y verificación lista para Vercel.",
+      "deliverables": [
+        "src/components/dashboard/DashboardView.tsx",
+        "src/__tests__/m9-e2e-audit.test.ts"
+      ],
+      "verificationGates": [
+        "npx tsc --noEmit",
+        "npm test",
+        "npm run build",
+        "browser 1280x720 (E2E completo, 0 errores consola WebGL/JS)",
+        "npm run verify:checkpoint"
+      ],
+      "verifiedAt": null
+    }
+  ]
+}
