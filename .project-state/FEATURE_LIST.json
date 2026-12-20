@@ -92,7 +92,7 @@
     {
       "id": "M3",
       "title": "Pipeline PBR Procedural (Sobel OpenGL +Y), Audio Procedural (Web Audio API) y Controles Híbridos",
-      "status": "not_started",
+      "status": "verified",
       "dependencies": [
         "M2"
       ],
@@ -110,7 +110,7 @@
         "npm run build",
         "npm run verify:checkpoint"
       ],
-      "verifiedAt": null
+      "verifiedAt": "2026-12-20T18:30:35Z"
     },
     {
       "id": "M4",

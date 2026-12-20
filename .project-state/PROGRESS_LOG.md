@@ -76,3 +76,26 @@
   - Leer `AGENTS.md`, `.project-state/CONTRACT.md`, `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` y últimas 80 líneas de `.project-state/PROGRESS_LOG.md`.
   - Ejecutar `git status && npm run verify:checkpoint`.
   - Seleccionar **M3 — Pipeline PBR Procedural (Sobel OpenGL +Y), Audio Procedural (Web Audio API) y Controles Híbridos**, marcarlo `in_progress`, implementar `src/core/graphics/ProceduralPBR.ts`, `src/core/audio/SoundEngine.ts`, `src/core/input/{InputManager,WheelCalibrator}.ts` y `src/__tests__/m3-pbr-audio-input.test.ts`.
+
+### [2026-12-20T18:30:35Z] Hito M3 VERIFIED — Pipeline PBR Procedural (Sobel OpenGL +Y), Audio Procedural (Web Audio API) y Controles Híbridos
+- **Sesión / Rol**: Sesión de Continuación / Relevo (CASO B) — Antigravity
+- **Verificación heredada**: `git status` limpio en `bd46159`; `npm run verify:checkpoint` EXIT 0 (`M0`–`M2` verificados, 20/20 tests).
+- **Archivos creados**:
+  - `src/core/graphics/ProceduralPBR.ts` (7 presets tileables determinísticos, Sobel 3×3 OpenGL `+Y`, `SRGBColorSpace` en albedo y `NoColorSpace` en normal/roughness, `dispose()`).
+  - `src/core/audio/SoundEngine.ts` (combustión por cilindros `RPM * cyl / 120`, turbo, lluvia, chirrido Pacejka/grava, claxon, relé intermitentes, calado e interfaz `AudioContextLike` inyectable).
+  - `src/core/input/WheelCalibrator.ts` (zona muerta continua, normalización invertida Logitech `+1 -> -1`, pedales combinados, presets G29/Thrustmaster y asistente de 4 pasos).
+  - `src/core/input/InputManager.ts` (teclado progresivo suavizado + bordes discretos + relevo a Web Gamepad API calibrado) y `src/core/input/index.ts`.
+  - `src/__tests__/m3-pbr-audio-input.test.ts`.
+  - Checkpoints actualizados: `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` (`ADR-008`), `.project-state/PROGRESS_LOG.md`.
+- **Resultados reales de puertas de verificación**:
+  - `npx tsc --noEmit`: EXIT 0 (0 errores TypeScript strict).
+  - `npm test`: EXIT 0 — `Test Files  4 passed (4)`, `Tests  25 passed (25)` (`m1-physics.test.ts` 7/7 en `73ms`, `m2-traffic-evaluation.test.ts` 8/8 en `136ms`, `m3-pbr-audio-input.test.ts` 5/5 en `61ms`, `m0-bootstrap.test.tsx` 5/5 en `531ms`, `Duration  5.37s`). Nota: persiste aviso benigno en jsdom `WARNING: Multiple instances of Three.js being imported.` por `stats-gl@2.4.2` anidado.
+  - `npm run build`: EXIT 0 — `✓ 2530 modules transformed`, `✓ built in 10.72s` (`dist/index.html 0.91 kB`, `dist/assets/index-CR5KY-q1.css 13.01 kB`, `dist/assets/rapier-vendor-Cs3fyuOH.js 0.04 kB`, `dist/assets/index-r_viULgb.js 137.50 kB`, `dist/assets/three-vendor-C9SMUXHD.js 1,018.36 kB` / gzip `286.06 kB`).
+  - `/browser`: no requerido en M3 (módulos de núcleo sin cambios en UI ni escena 3D).
+  - `npm run verify:checkpoint`: se ejecuta a continuación para sellar el hito antes del commit.
+- **Hallazgos**:
+  - Todas las pruebas de M3 aprobaron en la primera ejecución sin regresiones ni avisos del escáner anti-placeholder.
+- **Primer paso del próximo turno (CASO B)**:
+  - Leer `AGENTS.md`, `.project-state/CONTRACT.md`, `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` y últimas 80 líneas de `.project-state/PROGRESS_LOG.md`.
+  - Ejecutar `git status && npm run verify:checkpoint`.
+  - Seleccionar **M4 — Escena 3D Unificada, Rigs de los 4 Vehículos y Cámaras/Espejos 60 FPS**, marcarlo `in_progress`, implementar `WorldScene.tsx`, `VehicleRig.tsx`, `CameraAndMirrors.tsx`, `WeatherLighting.tsx` (reutilizando `ProceduralPBR.ts`, `InstancedMesh`, `<PerformanceMonitor>`, `Lightformer`, `SpotLight castShadow={false}`, retrovisores `useFBO` throttled cada 3–4 frames), **corregir el envolvimiento del `<header>` a `1280px`** reportado en M0, y **verificar visualmente en `/browser` a `1280x720` con 0 errores de consola JS/WebGL**.
