@@ -26,3 +26,12 @@ Formato: `ADR-XXX | Fecha | Estado | Decisión`. Cualquier cambio al contrato t�
 ## ADR-005 | 2026-12-20 | Aceptada | Guardia de Soporte WebGL y `ErrorBoundary` en Escenas 3D
 - **Contexto**: En entornos headless de test (`jsdom`) no existe contexto WebGL2/WebGL; además, fallos de driver GPU deben manejarse con degradación limpia sin tumbar toda la interfaz educativa.
 - **Decisión**: `detectWebGLSupport()` en `src/utils/webglSupport.ts` verifica soporte real (evitando invocar `getContext` en `jsdom` para no emitir warnings), y `<BootstrapPreviewCanvas>` envuelve el `<Canvas>` de R3F en un `ErrorBoundary` con panel técnico alternativo.
+
+## ADR-006 | 2026-12-20 | Aceptada | Formulación Física 240 Hz Pura y Deduplicación de `three`
+- **Contexto**: M1 requiere un motor físico puro sin dependencias de React/DOM capaz de reproducir con exactitud estática de carga en batea, rollback de rampa 12%, zona de fricción `0.65–0.28`, driveline binding en `4H` seco, corrección de Cossalter y límite de stoppie `1.03 g`. Además, `npm ls three` reveló que `stats-gl@2.4.2` (subdependencia de `@react-three/drei`) instala `three@0.170.0` anidado junto a `three@0.169.0`.
+- **Decisión**:
+  - Usar regularización C¹ en baja velocidad `v_eff = (v² + v_th²) / (2 v_th)` con `v_th = 3.0 m/s` y círculo combinado de Kamm en `TirePacejka.ts`.
+  - Modelar el deslizamiento en zona de fricción (`0.65–0.28`) mezclando `coupledEngineRpm` con `slippedTargetRpm` ponderado por acoplamiento, manteniendo calado real al soltar embrague bruscamente sin acelerador.
+  - Calibrar inercia rotacional equivalente `gammaRot = 1.03` y `crr = 0.012` para obtener rollback `~0.51 m` en `1.0 s` sobre rampa del 12 %.
+  - En `MotorcycleDynamics.ts`, aplicar fórmula cerrada de Cossalter `Δφ = arcsin((r_c / (h_CG - r_c)) * sin(φ_ideal))` para neumático de `150 mm` y hundimiento de horquilla `0.032 m/g` para situar la transferencia de frenada firme en `70/30–80/20` y el límite stoppie en `1.03 g`.
+  - Añadir `resolve: { dedupe: ['three'], alias: [...] }` y `test.server.deps.inline` en `vite.config.ts` para forzar la resolución de `three` a la raíz `0.169.0` en el bundle de Vite. En Vitest/jsdom se conserva un aviso residual benigno proveniente de `stats-gl`/CJS; no afecta el build ni las pruebas.

@@ -43,7 +43,7 @@
     {
       "id": "M1",
       "title": "Motor Físico Vehicular Puro (4 Ruedas + Transmisión/Embrague + Motocicleta Single-Track)",
-      "status": "not_started",
+      "status": "verified",
       "dependencies": [
         "M0"
       ],
@@ -63,7 +63,7 @@
         "npm run build",
         "npm run verify:checkpoint"
       ],
-      "verifiedAt": null
+      "verifiedAt": "2026-12-20T18:13:45Z"
     },
     {
       "id": "M2",

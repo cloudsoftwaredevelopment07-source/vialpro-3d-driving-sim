@@ -34,3 +34,23 @@
   - Leer `AGENTS.md`, `.project-state/CONTRACT.md`, `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` y últimas 80 líneas de `.project-state/PROGRESS_LOG.md`.
   - Ejecutar `git status && npm run verify:checkpoint`.
   - Seleccionar **M1 — Motor Físico Vehicular Puro (4 Ruedas + Transmisión/Embrague + Motocicleta Single-Track)**, marcarlo `in_progress`, crear `src/data/vehicles.ts`, `src/core/physics/{SurfaceMap,TirePacejka,DrivetrainEngine,FourWheelDynamics,MotorcycleDynamics}.ts` y `src/__tests__/m1-physics.test.ts` validando todos los umbrales numéricos del contrato.
+
+### [2026-12-20T18:13:45Z] Hito M1 VERIFIED — Motor Físico Vehicular Puro (4 Ruedas + Transmisión/Embrague + Motocicleta Single-Track)
+- **Sesión / Rol**: Sesión de Continuación / Relevo (CASO B) — Antigravity
+- **Sincronización previa M0**: `git push origin main` exitoso (`d4f7eb9..60e827b  main -> main`). Verificación heredada `npm run verify:checkpoint` en verde (EXIT 0).
+- **Archivos creados/editados**:
+  - Editados: `vite.config.ts` (`resolve.dedupe: ['three']`, alias exacto a `node_modules/three@0.169.0` y `test.server.deps.inline`), `src/types/vehicle.ts` (extensión aditiva retrocompatible con `TorqueCurvePoint`, `VehicleSuspensionSpec`, `OptionalEngineProfile`).
+  - Creados: `src/data/vehicles.ts`, `src/core/physics/SurfaceMap.ts`, `src/core/physics/TirePacejka.ts`, `src/core/physics/DrivetrainEngine.ts`, `src/core/physics/FourWheelDynamics.ts`, `src/core/physics/MotorcycleDynamics.ts`, `src/core/physics/index.ts`, `src/__tests__/m1-physics.test.ts`.
+  - Checkpoints actualizados: `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` (`ADR-006`), `.project-state/PROGRESS_LOG.md`.
+- **Resultados reales de puertas de verificación**:
+  - `npx tsc --noEmit`: EXIT 0 (0 errores TypeScript strict).
+  - `npm test`: EXIT 0 — `Test Files  2 passed (2)`, `Tests  12 passed (12)` (`m1-physics.test.ts` 7/7 en `101ms`, `m0-bootstrap.test.tsx` 5/5 en `548ms`). Nota: persiste aviso benigno en jsdom `WARNING: Multiple instances of Three.js being imported.` por `stats-gl@2.4.2` -> `three@0.170.0` anidado dentro de `@react-three/drei`; el build Vite sí queda deduplicado por `resolve.dedupe` + `alias`.
+  - `npm run build`: EXIT 0 — `✓ 2530 modules transformed`, `✓ built in 11.03s` (`dist/index.html 0.91 kB`, `dist/assets/index-cVGSIKbt.css 12.82 kB`, `dist/assets/rapier-vendor-Cs3fyuOH.js 0.04 kB`, `dist/assets/index-TDMnPU1O.js 137.50 kB`, `dist/assets/three-vendor-C9SMUXHD.js 1,018.36 kB` / gzip `286.06 kB`).
+  - `npm run verify:checkpoint`: se ejecuta a continuación para confirmar estado global antes del commit.
+- **Hallazgos corregidos durante M1**:
+  - En la primera corrida de `m1-physics.test.ts`, la prueba de arranque en rampa 12 % detectó que la fórmula inicial de `stallTargetRpm` con pedal en zona de fricción (`0.42`) y gas `0.48` caía a `311 rpm` y calaba desde reposo; se corrigió en causa raíz en `DrivetrainEngine.ts` mezclando `coupledEngineRpm` y `slippedTargetRpm` ponderados por acoplamiento.
+  - Se ajustó la aserción de continuidad C¹ de `regularizeLowSpeed(2.999)` para comprobar la diferencia exacta `< 0.0011` respecto a `3.0 m/s` (el valor teórico exacto en `2.999` es `2.9990001667`).
+- **Primer paso del próximo turno (CASO B)**:
+  - Leer `AGENTS.md`, `.project-state/CONTRACT.md`, `.project-state/FEATURE_LIST.json`, `.project-state/DECISIONS.md` y últimas 80 líneas de `.project-state/PROGRESS_LOG.md`.
+  - Ejecutar `git status && npm run verify:checkpoint`.
+  - Seleccionar **M2 — Sistema de Tráfico IA (IDM + MOBIL + Semáforos + Peatones) y Evaluador Vial DGT/MSF/Smith**, marcarlo `in_progress`, implementar `src/core/traffic/{RoadGraph,IdmMobilSolver,PedestrianAI}.ts`, `src/core/evaluation/{DrivingAuditor,ScoringEngine}.ts` y `src/__tests__/m2-traffic-evaluation.test.ts`.

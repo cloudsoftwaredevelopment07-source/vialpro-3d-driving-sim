@@ -32,6 +32,31 @@ export type WeatherCondition = 'dry' | 'rain';
 
 export type EngineSoundProfile = 'i4_na' | 'i4_turbo_diesel' | 'i4_turbo_gas' | 'v8_na' | 'single_moto';
 
+export interface TorqueCurvePoint {
+  readonly rpm: number;
+  readonly torqueNm: number;
+}
+
+export interface VehicleSuspensionSpec {
+  readonly wheelRadiusM: number;
+  readonly wheelInertiaKgM2: number;
+  readonly rollStiffnessNmPerRad: number;
+  readonly rollDampingNmsPerRad: number;
+  readonly frontBrakeBias: number;
+  readonly maxBrakeTorquePerAxleNm: number;
+  readonly maxSteerDeg: number;
+  readonly crr: number;
+  readonly dragCdA: number;
+}
+
+export interface OptionalEngineProfile {
+  readonly name: string;
+  readonly powerHp: number;
+  readonly torqueNm: number;
+  readonly redlineRpm: number;
+  readonly torqueCurve: readonly TorqueCurvePoint[];
+}
+
 export interface VehicleDimensions {
   lengthM: number;
   widthM: number;
@@ -64,6 +89,8 @@ export interface VehicleSpec {
   oemReference: string;
   description: string;
   curbMassKg: number;
+  curbMass4wdKg?: number;
+  groundClearance4wdM?: number;
   riderOrPassengerMassKg: number;
   powerHp: number;
   torqueNm: number;
@@ -72,9 +99,12 @@ export interface VehicleSpec {
   stallRpm: number;
   redlineRpm: number;
   soundProfile: EngineSoundProfile;
+  torqueCurve: readonly TorqueCurvePoint[];
+  optionalV8Profile?: OptionalEngineProfile;
   defaultTransmission: TransmissionType;
   availableTransmissions: readonly TransmissionType[];
   gearRatios: readonly number[];
+  alternateManualRatios?: readonly number[];
   reverseRatio: number;
   primaryReduction?: number;
   finalDriveRatio: number;
@@ -83,6 +113,7 @@ export interface VehicleSpec {
   availableDriveModes: readonly DriveMode4x4[];
   dimensions: VehicleDimensions;
   bed?: VehicleBedSpec;
+  suspension: VehicleSuspensionSpec;
   hasSideStandCutoff?: boolean;
   stoppieLimitG?: number;
   accentHex: string;
