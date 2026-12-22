@@ -10,6 +10,7 @@ import {
   BOOTSTRAP_VEHICLE_PROFILES,
   liveSimState,
 } from '../../core/sim/liveSimState';
+import type { VehicleId } from '../../types';
 import { useVialStore } from '../../store/useVialStore';
 
 const CRATE_SLOTS: readonly [number, number, number][] = [
@@ -36,9 +37,19 @@ const BED_PANEL_SPECS: readonly {
   { pos: [0, 0.28, 0.74], size: [1.7, 0.56, 0.08] },
 ];
 
-export function VehicleRig() {
-  const selectedVehicleId = useVialStore((s) => s.selectedVehicleId);
-  const payloadKg = useVialStore((s) => s.payloadKg);
+export interface VehicleRigProps {
+  vehicleIdOverride?: VehicleId;
+  payloadKgOverride?: number;
+}
+
+export function VehicleRig({
+  vehicleIdOverride,
+  payloadKgOverride,
+}: VehicleRigProps = {}) {
+  const storeVehicleId = useVialStore((s) => s.selectedVehicleId);
+  const storePayloadKg = useVialStore((s) => s.payloadKg);
+  const selectedVehicleId = vehicleIdOverride ?? storeVehicleId;
+  const payloadKg = payloadKgOverride ?? storePayloadKg;
   const motoSteeringMode = useVialStore((s) => s.motoSteeringMode);
   const weather = useVialStore((s) => s.weather);
   const timeOfDay = useVialStore((s) => s.timeOfDay);

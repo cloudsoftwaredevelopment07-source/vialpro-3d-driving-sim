@@ -18,6 +18,7 @@ import type {
   DriveMode4x4,
   MotoSteeringMode,
   PedestrianState,
+  ReplayPackage,
   TimeOfDay,
   TrafficLightState,
   TrafficVehicleState,
@@ -52,6 +53,7 @@ import {
   queryTrackSurfaceAt,
   queryWorldElevationAt,
 } from '../physics/SurfaceMap';
+import { ReplayRecorder } from '../replay/ReplayRecorder';
 import {
   computeEgoLeadMetrics,
   stepTrafficSimulation,
@@ -182,6 +184,7 @@ export interface ChassisConfigPatch {
 export class LiveSimController {
   public readonly roadGraph: RoadGraphData;
   public readonly auditor: DrivingAuditor;
+  public readonly replayRecorder = new ReplayRecorder();
 
   private activeMission: ActiveMissionDefinition;
   private vehicleId: VehicleId;
@@ -308,6 +311,8 @@ export class LiveSimController {
     this.signals = evaluateTrafficSignals(this.roadGraph.signals, this.simTimeS);
 
     this.writeLiveSimState(0, 0, 0, 0);
+    this.replayRecorder.reset();
+    this.replayRecorder.step(0.001, liveSimState, [], []);
   }
 
   private resetEgoPhysicsAt(x: number, z: number, yawRad: number): void {
@@ -841,6 +846,46 @@ export class LiveSimController {
       leadMetrics.headwaySeconds,
       leadMetrics.ttcSeconds
     );
+    this.replayRecorder.step(
+      dt,
+      liveSimState,
+      this.auditor.getFaults(),
+      this.auditor.getSifEvents()
+    );
+  }
+
+  public syncLiveStateSnapshot(): void {
+    this.writeLiveSimState(
+      liveSimState.throttle,
+      liveSimState.frontBrake,
+      liveSimState.rearBrake,
+      liveSimState.clutch,
+      liveSimState.speedLimitKmh,
+      liveSimState.headwaySeconds,
+      liveSimState.ttcSeconds
+    );
+  }
+
+  public exportCurrentReplayPackage(customId?: string): ReplayPackage {
+    const verdict = this.auditor.getVerdict(this.activeMission.examMode);
+    const id = customId ?? `rep-${Date.now()}-${this.activeMission.id}`;
+    return this.replayRecorder.buildPackage({
+      id,
+      createdAtIso: new Date().toISOString(),
+      vehicleId: this.vehicleId,
+      transmission: this.transmission,
+      payloadKg: this.payloadKg,
+      passed: verdict.passed,
+      overallScore: verdict.competency.overallScore,
+      missionId: this.activeMission.id,
+      missionCode: this.activeMission.code,
+      missionTitle: this.activeMission.title,
+      driveMode: this.driveMode,
+      timeOfDay: this.timeOfDay,
+      weather: this.weather,
+      examMode: this.activeMission.examMode,
+      faultCounts: { ...verdict.counts },
+    });
   }
 
   private writeLiveSimState(

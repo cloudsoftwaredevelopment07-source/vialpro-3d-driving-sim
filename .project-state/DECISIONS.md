@@ -81,3 +81,12 @@ Formato: `ADR-XXX | Fecha | Estado | Decisión`. Cualquier cambio al contrato t�
   - **Un único contexto WebGL activo a la vez**: `AppShell` desmonta `SimulatorViewport` al navegar a `aula` o `inspeccion`, evitando contención de contextos WebGL en laptops.
   - **Nota anti-placeholder JS `\b`**: en expresiones regulares JavaScript ASCII, `\bTODO\b` coincide con la subcadena `todo` tras caracteres acentuados como `é` (p. ej. `método`), por lo que en `src/` se emplean términos técnicos equivalentes (`sistema`, `protocolo`, `técnica`) manteniendo el escaneo anti-placeholder en 0 falsos positivos.
 
+## ADR-012 | 2026-12-22 | Aceptada | Formato Binario `VP3R`, Migración Dexie v2 Compatible con `dbHealth` v1 y Reproducción 3D sin Segundo Contexto WebGL
+- **Contexto**: M7 incorpora grabación circular `Float32Array` a 10 Hz (`16 floats/frame = 37.5 KiB/min`), persistencia IndexedDB versionada en Dexie.js para lecciones, quizzes, inspecciones, misiones, faltas y replays binarios, además de un reproductor 3D multi-ángulo interactivo con salto a pines `L/D/E/SIF`, 4 gráficas sincronizadas y plan de recomendaciones correctivas.
+- **Decisión**:
+  - **Formato binario `VP3R` alineado a 4 bytes**: cabecera de 16 bytes (magic `'VP3R'`, `version=1`, `floatsPerFrame=16`, `frameCount`, `metaByteLength`), metadatos JSON UTF-8 con padding `0x00` a múltiplo de 4 bytes y carga `Float32` little-endian validada estrictamente en `deserializeReplayBinary`.
+  - **Esquema Dexie v2 compatible hacia atrás con `dbHealth` v1**: `VialProDatabase` en `dbHealth.ts` declara `version(1)` (`healthChecks`) y `version(2)` (sumando `lessons`, `quizzes`, `inspections`, `missions`, `faults`, `replays`). `checkIndexedDbReady()` conserva `schemaVersion: 1` en `'bootstrap_m0'` para mantener 100 % compatibilidad con `m0-bootstrap.test.tsx`.
+  - **Interpolación `lerpAngleRad` y throttle 15 Hz en Replay**: `ReplayPlaybackRunner` interpola `yawRad` por camino más corto (sin saltos en `±π`) hacia `liveSimState` a 60 FPS y sincroniza el cursor React `uiTimeS` cada `>= 66 ms` (`HUD_SYNC_INTERVAL_MS`). Al desmontar `DebriefView`, `globalSimController.syncLiveStateSnapshot()` restaura el estado del simulador.
+  - **Reutilización de `WorldScene`, `VehicleRig` y `CameraAndMirrors`**: se añaden props opcionales de override (`vehicleIdOverride`, `payloadKgOverride`, `cameraModeOverride`) y `AppShell` desmonta `SimulatorViewport` al abrir `debrief`, garantizando un único contexto WebGL activo simultáneamente.
+
+

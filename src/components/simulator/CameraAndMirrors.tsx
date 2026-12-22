@@ -3,6 +3,7 @@ import type { ComponentRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, useFBO } from '@react-three/drei';
+import type { CameraMode, VehicleId } from '../../types';
 import {
   MIRROR_FBO_SIZE,
   MIRROR_UPDATE_INTERVAL,
@@ -23,9 +24,19 @@ function createMirroredPlaneGeometry(width: number, height: number): THREE.Plane
   return geo;
 }
 
-export function CameraAndMirrors() {
-  const cameraMode = useVialStore((s) => s.cameraMode);
-  const selectedVehicleId = useVialStore((s) => s.selectedVehicleId);
+export interface CameraAndMirrorsProps {
+  cameraModeOverride?: CameraMode;
+  vehicleIdOverride?: VehicleId;
+}
+
+export function CameraAndMirrors({
+  cameraModeOverride,
+  vehicleIdOverride,
+}: CameraAndMirrorsProps = {}) {
+  const storeCameraMode = useVialStore((s) => s.cameraMode);
+  const storeVehicleId = useVialStore((s) => s.selectedVehicleId);
+  const cameraMode = cameraModeOverride ?? storeCameraMode;
+  const selectedVehicleId = vehicleIdOverride ?? storeVehicleId;
   const profile = BOOTSTRAP_VEHICLE_PROFILES[selectedVehicleId];
   const isMoto = profile.category === 'motorcycle';
 

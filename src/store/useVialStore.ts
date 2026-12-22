@@ -4,6 +4,7 @@ import type {
   DriveMode4x4,
   LearningTrack,
   MotoSteeringMode,
+  ReplayPackage,
   TimeOfDay,
   TransmissionType,
   VehicleId,
@@ -12,6 +13,7 @@ import type {
 } from '../types';
 import type { ClassroomLabId } from '../data/curriculum';
 import { DEFAULT_MISSION_ID, MISSIONS_BY_ID } from '../data/missions';
+import { progressRepository } from '../core/persistence/ProgressRepository';
 import {
   globalSimController,
   type SimControlMode,
@@ -53,6 +55,7 @@ export interface VialStoreState {
   completedInspectionVehicles: VehicleId[];
   activeClassroomLab: ClassroomLabId;
   classroomViewMode: 'modules' | 'labs';
+  activeReplayId: string | null;
   lastHudSyncMs: number;
   hud: VehicleTelemetrySnapshot;
   setActiveSection: (section: AppSection) => void;
@@ -74,6 +77,9 @@ export interface VialStoreState {
   recordInspectionPassed: (vehicleId: VehicleId) => void;
   openClassroomLab: (lab: ClassroomLabId) => void;
   setClassroomViewMode: (mode: 'modules' | 'labs') => void;
+  setActiveReplayId: (id: string | null) => void;
+  captureAndSaveActiveReplay: () => Promise<ReplayPackage>;
+  hydrateFromPersistence: () => Promise<void>;
   triggerTurnSignal: (signal: 'left' | 'right' | 'hazards') => void;
   triggerHeadlightsToggle: () => void;
   triggerSideStandToggle: () => void;
@@ -102,6 +108,7 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   completedInspectionVehicles: [],
   activeClassroomLab: 'clutch',
   classroomViewMode: 'modules',
+  activeReplayId: null,
   lastHudSyncMs: 0,
   hud: createTelemetrySnapshot(0),
 
@@ -237,22 +244,27 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
 
   setLearningTrack: (learningTrack) => set({ learningTrack }),
 
-  markLessonCompleted: (lessonId) =>
+  markLessonCompleted: (lessonId) => {
     set((state) =>
       state.completedLessonIds.includes(lessonId)
         ? state
         : { completedLessonIds: [...state.completedLessonIds, lessonId] }
-    ),
+    );
+    void progressRepository.saveLessonCompleted(lessonId).catch(() => {});
+  },
 
-  recordModuleQuizScore: (moduleId, scorePct) =>
+  recordModuleQuizScore: (moduleId, scorePct) => {
+    const rounded = Math.round(scorePct);
     set((state) => ({
       moduleQuizScores: {
         ...state.moduleQuizScores,
-        [moduleId]: Math.max(state.moduleQuizScores[moduleId] ?? 0, Math.round(scorePct)),
+        [moduleId]: Math.max(state.moduleQuizScores[moduleId] ?? 0, rounded),
       },
-    })),
+    }));
+    void progressRepository.saveQuizScore(moduleId, rounded).catch(() => {});
+  },
 
-  recordInspectionPassed: (vehicleId) =>
+  recordInspectionPassed: (vehicleId) => {
     set((state) =>
       state.completedInspectionVehicles.includes(vehicleId)
         ? state
@@ -262,7 +274,16 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
               vehicleId,
             ],
           }
-    ),
+    );
+    void progressRepository
+      .saveInspectionResult({
+        vehicleId,
+        scorePct: 100,
+        hiddenFaultsFound: 4,
+        passed: true,
+      })
+      .catch(() => {});
+  },
 
   openClassroomLab: (activeClassroomLab) =>
     set({
@@ -272,6 +293,58 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
     }),
 
   setClassroomViewMode: (classroomViewMode) => set({ classroomViewMode }),
+
+  setActiveReplayId: (activeReplayId) => set({ activeReplayId }),
+
+  captureAndSaveActiveReplay: async () => {
+    const pkg = globalSimController.exportCurrentReplayPackage();
+    const faults = globalSimController.auditor.getFaults();
+    await progressRepository.saveReplayPackage(pkg);
+    await progressRepository.saveMissionAttempt({
+      id: `att-${pkg.meta.id}`,
+      missionId: pkg.meta.missionId ?? get().activeMissionId,
+      vehicleId: pkg.meta.vehicleId,
+      transmission: pkg.meta.transmission,
+      payloadKg: pkg.meta.payloadKg,
+      passed: pkg.meta.passed,
+      overallScore: pkg.meta.overallScore,
+      faultCounts: pkg.meta.faultCounts ?? { L: 0, D: 0, E: 0 },
+      durationS: pkg.meta.durationS,
+      replayId: pkg.meta.id,
+      completedAtIso: pkg.meta.createdAtIso,
+    });
+    await progressRepository.saveFaultBatch(pkg.meta.id, faults);
+    set({ activeReplayId: pkg.meta.id });
+    return pkg;
+  },
+
+  hydrateFromPersistence: async () => {
+    try {
+      const snap = await progressRepository.loadProgressSnapshot();
+      set((state) => {
+        const mergedLessons = Array.from(
+          new Set([...state.completedLessonIds, ...snap.completedLessonIds])
+        );
+        const mergedInspections = Array.from(
+          new Set([
+            ...state.completedInspectionVehicles,
+            ...snap.completedInspectionVehicles,
+          ])
+        );
+        const mergedQuizzes: Record<string, number> = { ...snap.moduleQuizScores };
+        for (const [k, v] of Object.entries(state.moduleQuizScores)) {
+          mergedQuizzes[k] = Math.max(mergedQuizzes[k] ?? 0, v);
+        }
+        return {
+          completedLessonIds: mergedLessons,
+          completedInspectionVehicles: mergedInspections,
+          moduleQuizScores: mergedQuizzes,
+        };
+      });
+    } catch {
+      // Ignora fallo si IndexedDB no está disponible en un navegador restringido.
+    }
+  },
 
   triggerTurnSignal: (signal) => {
     globalSimController.toggleTurnSignal(signal);

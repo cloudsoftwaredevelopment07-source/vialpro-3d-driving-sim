@@ -38,6 +38,7 @@ import {
 } from '../../core/persistence/dbHealth';
 import { HUD_SYNC_INTERVAL_MS, useVialStore, type AppSection } from '../../store/useVialStore';
 import { VirtualClassroom } from '../classroom/VirtualClassroom';
+import { DebriefView } from '../debrief/DebriefView';
 import { DrivingHUD } from '../simulator/DrivingHUD';
 import { InspectionLabView } from '../simulator/InspectionLabView';
 import { SimulatorViewport } from '../simulator/SimulatorViewport';
@@ -120,6 +121,7 @@ export function AppShell() {
     void checkIndexedDbReady().then((res) => {
       if (active) setDbHealth(res);
     });
+    void useVialStore.getState().hydrateFromPersistence();
     return () => {
       active = false;
     };
@@ -178,7 +180,7 @@ export function AppShell() {
           <div className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-xs tabular-nums xl:flex">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              M6 Aula y 4 Labs
+              M7 Replay y Dexie
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300">
               <Gauge className="h-3.5 w-3.5 text-sky-400" />
@@ -197,13 +199,15 @@ export function AppShell() {
           <div className="lg:col-span-12">
             <InspectionLabView />
           </div>
+        ) : activeSection === 'debrief' ? (
+          <div className="lg:col-span-12">
+            <DebriefView />
+          </div>
         ) : (
         <>
-        {(activeSection === 'debrief' || activeSection === 'certificacion') && (
+        {activeSection === 'certificacion' && (
           <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200 lg:col-span-12">
-            {activeSection === 'debrief'
-              ? 'Vista dedicada de Replay 3D y debriefing programada para el hito M7. Mientras tanto, el simulador 3D y la telemetría en vivo permanecen activos.'
-              : 'Centro de certificación y constancia PDF programado para el hito M8. El banco completo de 40 preguntas ya está disponible en los quizzes del Aula Virtual.'}
+            Centro de certificación y constancia PDF programado para el hito M8. El banco completo de 40 preguntas ya está disponible en los quizzes del Aula Virtual.
           </div>
         )}
         {/* Columna izquierda: Escena 3D, HUD, Minimapa y 12 Misiones Progresivas */}
@@ -626,9 +630,16 @@ export function AppShell() {
           {/* Estado verificado de subsistemas */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Subsistemas Verificados (M0–M6)
+              Subsistemas Verificados (M0–M7)
             </h3>
             <ul className="space-y-2 text-xs">
+              <li className="flex items-center justify-between text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <PlayCircle className="h-3.5 w-3.5 text-sky-400" />
+                  Replay 3D + Persistencia
+                </span>
+                <span className="text-emerald-400 tabular-nums">10 Hz · Dexie v2</span>
+              </li>
               <li className="flex items-center justify-between text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <GraduationCap className="h-3.5 w-3.5 text-sky-400" />
