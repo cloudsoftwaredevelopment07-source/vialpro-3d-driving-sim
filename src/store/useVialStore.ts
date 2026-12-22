@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type {
+  CameraMode,
   DriveMode4x4,
   MotoSteeringMode,
   TimeOfDay,
@@ -35,6 +36,7 @@ export interface VialStoreState {
   motoSteeringMode: MotoSteeringMode;
   timeOfDay: TimeOfDay;
   weather: WeatherCondition;
+  cameraMode: CameraMode;
   lastHudSyncMs: number;
   hud: VehicleTelemetrySnapshot;
   setActiveSection: (section: AppSection) => void;
@@ -44,6 +46,7 @@ export interface VialStoreState {
   setMotoSteeringMode: (mode: MotoSteeringMode) => void;
   setTimeOfDay: (timeOfDay: TimeOfDay) => void;
   setWeather: (weather: WeatherCondition) => void;
+  setCameraMode: (mode: CameraMode) => void;
   syncHudFromLiveState: (nowMs: number) => boolean;
 }
 
@@ -58,6 +61,7 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   motoSteeringMode: 'countersteer_real',
   timeOfDay: 'day',
   weather: 'dry',
+  cameraMode: 'third_person',
   lastHudSyncMs: 0,
   hud: createTelemetrySnapshot(0),
 
@@ -114,6 +118,8 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
       hud: createTelemetrySnapshot(get().lastHudSyncMs),
     });
   },
+
+  setCameraMode: (cameraMode) => set({ cameraMode }),
 
   syncHudFromLiveState: (nowMs) => {
     const last = get().lastHudSyncMs;

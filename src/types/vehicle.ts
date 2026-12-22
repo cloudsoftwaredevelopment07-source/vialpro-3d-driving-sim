@@ -30,6 +30,13 @@ export type TimeOfDay = 'day' | 'sunset' | 'night';
 
 export type WeatherCondition = 'dry' | 'rain';
 
+export type CameraMode =
+  | 'third_person'
+  | 'hood'
+  | 'cockpit'
+  | 'top_down'
+  | 'orbit';
+
 export type EngineSoundProfile = 'i4_na' | 'i4_turbo_diesel' | 'i4_turbo_gas' | 'v8_na' | 'single_moto';
 
 export interface TorqueCurvePoint {

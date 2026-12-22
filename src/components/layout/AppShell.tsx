@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Award,
+  Camera,
   Car,
   CheckCircle2,
   ClipboardCheck,
@@ -9,6 +10,7 @@ import {
   Database,
   Gauge,
   GraduationCap,
+  Layers,
   Moon,
   PlayCircle,
   ShieldCheck,
@@ -27,8 +29,8 @@ import {
   type DbHealthResult,
 } from '../../core/persistence/dbHealth';
 import { HUD_SYNC_INTERVAL_MS, useVialStore, type AppSection } from '../../store/useVialStore';
-import { BootstrapPreviewCanvas } from '../simulator/BootstrapPreviewCanvas';
-import type { TimeOfDay } from '../../types';
+import { SimulatorViewport } from '../simulator/SimulatorViewport';
+import type { CameraMode, TimeOfDay } from '../../types';
 
 const NAV_ITEMS: readonly { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'simulador', label: 'Simulador 3D', icon: Compass },
@@ -44,6 +46,14 @@ const TIME_OPTIONS: readonly { id: TimeOfDay; label: string; icon: React.Compone
   { id: 'night', label: 'Noche', icon: Moon },
 ];
 
+const CAMERA_MODES: readonly { id: CameraMode; label: string; motoLabel?: string }[] = [
+  { id: 'third_person', label: '3ª Persona' },
+  { id: 'hood', label: 'Capó', motoLabel: 'Depósito' },
+  { id: 'cockpit', label: 'Cabina', motoLabel: 'Casco' },
+  { id: 'top_down', label: 'Cenital' },
+  { id: 'orbit', label: 'Órbita' },
+];
+
 export function AppShell() {
   const activeSection = useVialStore((s) => s.activeSection);
   const selectedVehicleId = useVialStore((s) => s.selectedVehicleId);
@@ -51,6 +61,7 @@ export function AppShell() {
   const driveMode = useVialStore((s) => s.driveMode);
   const timeOfDay = useVialStore((s) => s.timeOfDay);
   const weather = useVialStore((s) => s.weather);
+  const cameraMode = useVialStore((s) => s.cameraMode);
   const hud = useVialStore((s) => s.hud);
 
   const setActiveSection = useVialStore((s) => s.setActiveSection);
@@ -59,6 +70,7 @@ export function AppShell() {
   const setDriveMode = useVialStore((s) => s.setDriveMode);
   const setTimeOfDay = useVialStore((s) => s.setTimeOfDay);
   const setWeather = useVialStore((s) => s.setWeather);
+  const setCameraMode = useVialStore((s) => s.setCameraMode);
 
   const [dbHealth, setDbHealth] = useState<DbHealthResult>({
     ready: false,
@@ -83,24 +95,24 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Barra superior compacta sin solapamientos en 1280x720 */}
+      {/* Barra superior compacta en una sola fila en 1280x720 y 1440x900 */}
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-400">
-              <Car className="h-5 w-5" />
+        <div className="mx-auto flex h-14 max-w-[1440px] flex-nowrap items-center justify-between gap-3 px-4">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-400">
+              <Car className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-100">
+            <div className="min-w-0">
+              <h1 className="whitespace-nowrap text-base font-bold leading-tight tracking-tight text-slate-100">
                 VialPro 3D
               </h1>
-              <p className="text-xs text-slate-400">
-                Academia Virtual y Simulador Vehicular · Base Técnica M0
+              <p className="hidden truncate whitespace-nowrap text-[11px] leading-tight text-slate-400 2xl:block">
+                Academia Virtual y Simulador 3D
               </p>
             </div>
           </div>
 
-          <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="Navegación principal" className="flex flex-nowrap items-center gap-1 overflow-x-auto">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const isActive = activeSection === id;
               return (
@@ -109,23 +121,23 @@ export function AppShell() {
                   id={`nav-${id}`}
                   type="button"
                   onClick={() => setActiveSection(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     isActive
                       ? 'border border-sky-500/50 bg-sky-500/15 text-sky-300'
                       : 'border border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
                   {label}
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2 text-xs tabular-nums">
+          <div className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-xs tabular-nums xl:flex">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              M0 Bootstrap
+              M4 Escena 3D
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300">
               <Gauge className="h-3.5 w-3.5 text-sky-400" />
@@ -188,8 +200,35 @@ export function AppShell() {
             </div>
           </div>
 
-          <div className="h-[390px] w-full xl:h-[440px]">
-            <BootstrapPreviewCanvas />
+          <div className="relative h-[390px] w-full xl:h-[440px]">
+            <SimulatorViewport />
+            <div
+              role="group"
+              aria-label="Modo de cámara"
+              className="absolute left-3 top-3 z-10 flex flex-nowrap items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/80 p-1 backdrop-blur"
+            >
+              <Camera className="ml-1 mr-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+              {CAMERA_MODES.map(({ id, label, motoLabel }) => {
+                const text = isMoto && motoLabel ? motoLabel : label;
+                const active = cameraMode === id;
+                return (
+                  <button
+                    key={id}
+                    id={`camera-${id}`}
+                    type="button"
+                    onClick={() => setCameraMode(id)}
+                    aria-pressed={active}
+                    className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'bg-sky-500/25 text-sky-300'
+                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-slate-100'
+                    }`}
+                  >
+                    {text}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Tira de telemetría sincronizada a 15 Hz desde liveSimState */}
@@ -249,12 +288,11 @@ export function AppShell() {
             <span className="font-semibold text-sky-300">
               Vista activa ({NAV_ITEMS.find((n) => n.id === activeSection)?.label}):
             </span>{' '}
-            Plataforma inicializada con React 18.3, R3F v8, Rapier v1.5, Zustand a 15 Hz, Dexie v4 y
-            activos 100% procedurales offline. El contrato técnico completo (M0–M9) reside en{' '}
-            <code className="rounded bg-slate-950 px-1.5 py-0.5 text-slate-200">
-              .project-state/CONTRACT.md
-            </code>
-            .
+            Escena 3D unificada (M4) con Pista Cerrada, Zona Urbana semaforizada, rotonda y Autopista
+            2×2 instanciadas, rigs procedurales para los 5 perfiles, iluminación día/atardecer/noche,
+            lluvia instanciada y retrovisores{' '}
+            <code className="rounded bg-slate-950 px-1.5 py-0.5 text-slate-200">useFBO</code>{' '}
+            (256×128).
           </div>
         </section>
 
@@ -357,12 +395,25 @@ export function AppShell() {
             )}
           </div>
 
-          {/* Estado verificado de subsistemas de bootstrap */}
+          {/* Estado verificado de subsistemas */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Subsistemas Verificados (M0)
+              Subsistemas Verificados (M0–M4)
             </h3>
             <ul className="space-y-2 text-xs">
+              <li className="flex items-center justify-between text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5 text-sky-400" />
+                  Escena 3D Instanciada
+                </span>
+                <span
+                  className={`tabular-nums ${
+                    hud.drawCalls < 150 ? 'text-emerald-400' : 'text-rose-500'
+                  }`}
+                >
+                  {hud.drawCalls} DC
+                </span>
+              </li>
               <li className="flex items-center justify-between text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
