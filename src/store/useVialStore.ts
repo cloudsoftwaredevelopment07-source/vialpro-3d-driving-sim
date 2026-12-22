@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type {
   CameraMode,
   DriveMode4x4,
+  LearningTrack,
   MotoSteeringMode,
   TimeOfDay,
   TransmissionType,
@@ -9,6 +10,7 @@ import type {
   VehicleTelemetrySnapshot,
   WeatherCondition,
 } from '../types';
+import type { ClassroomLabId } from '../data/curriculum';
 import { DEFAULT_MISSION_ID, MISSIONS_BY_ID } from '../data/missions';
 import {
   globalSimController,
@@ -45,6 +47,12 @@ export interface VialStoreState {
   cameraMode: CameraMode;
   controlMode: SimControlMode;
   audioEnabled: boolean;
+  learningTrack: LearningTrack;
+  completedLessonIds: string[];
+  moduleQuizScores: Record<string, number>;
+  completedInspectionVehicles: VehicleId[];
+  activeClassroomLab: ClassroomLabId;
+  classroomViewMode: 'modules' | 'labs';
   lastHudSyncMs: number;
   hud: VehicleTelemetrySnapshot;
   setActiveSection: (section: AppSection) => void;
@@ -60,6 +68,12 @@ export interface VialStoreState {
   setCameraMode: (mode: CameraMode) => void;
   setControlMode: (mode: SimControlMode) => void;
   setAudioEnabled: (enabled: boolean) => void;
+  setLearningTrack: (track: LearningTrack) => void;
+  markLessonCompleted: (lessonId: string) => void;
+  recordModuleQuizScore: (moduleId: string, scorePct: number) => void;
+  recordInspectionPassed: (vehicleId: VehicleId) => void;
+  openClassroomLab: (lab: ClassroomLabId) => void;
+  setClassroomViewMode: (mode: 'modules' | 'labs') => void;
   triggerTurnSignal: (signal: 'left' | 'right' | 'hazards') => void;
   triggerHeadlightsToggle: () => void;
   triggerSideStandToggle: () => void;
@@ -82,6 +96,12 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   cameraMode: 'third_person',
   controlMode: 'manual',
   audioEnabled: false,
+  learningTrack: 'integral',
+  completedLessonIds: [],
+  moduleQuizScores: {},
+  completedInspectionVehicles: [],
+  activeClassroomLab: 'clutch',
+  classroomViewMode: 'modules',
   lastHudSyncMs: 0,
   hud: createTelemetrySnapshot(0),
 
@@ -214,6 +234,44 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   },
 
   setAudioEnabled: (audioEnabled) => set({ audioEnabled }),
+
+  setLearningTrack: (learningTrack) => set({ learningTrack }),
+
+  markLessonCompleted: (lessonId) =>
+    set((state) =>
+      state.completedLessonIds.includes(lessonId)
+        ? state
+        : { completedLessonIds: [...state.completedLessonIds, lessonId] }
+    ),
+
+  recordModuleQuizScore: (moduleId, scorePct) =>
+    set((state) => ({
+      moduleQuizScores: {
+        ...state.moduleQuizScores,
+        [moduleId]: Math.max(state.moduleQuizScores[moduleId] ?? 0, Math.round(scorePct)),
+      },
+    })),
+
+  recordInspectionPassed: (vehicleId) =>
+    set((state) =>
+      state.completedInspectionVehicles.includes(vehicleId)
+        ? state
+        : {
+            completedInspectionVehicles: [
+              ...state.completedInspectionVehicles,
+              vehicleId,
+            ],
+          }
+    ),
+
+  openClassroomLab: (activeClassroomLab) =>
+    set({
+      activeSection: 'aula',
+      classroomViewMode: 'labs',
+      activeClassroomLab,
+    }),
+
+  setClassroomViewMode: (classroomViewMode) => set({ classroomViewMode }),
 
   triggerTurnSignal: (signal) => {
     globalSimController.toggleTurnSignal(signal);

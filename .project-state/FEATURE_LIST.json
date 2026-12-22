@@ -161,7 +161,7 @@
     {
       "id": "M6",
       "title": "Aula Virtual Completa (8 Módulos, 24 Secciones, 48 Lecciones) y 4 Laboratorios Interactivos",
-      "status": "not_started",
+      "status": "verified",
       "dependencies": [
         "M5"
       ],
@@ -182,7 +182,7 @@
         "browser 1280x720 (0 errores consola WebGL/JS)",
         "npm run verify:checkpoint"
       ],
-      "verifiedAt": null
+      "verifiedAt": "2026-12-22T17:34:35Z"
     },
     {
       "id": "M7",
