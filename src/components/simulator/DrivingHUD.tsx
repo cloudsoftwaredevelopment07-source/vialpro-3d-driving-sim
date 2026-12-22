@@ -22,6 +22,7 @@ export function DrivingHUD() {
   const activeMissionId = useVialStore((s) => s.activeMissionId);
   const selectedVehicleId = useVialStore((s) => s.selectedVehicleId);
   const timeOfDay = useVialStore((s) => s.timeOfDay);
+  const officialExamMode = useVialStore((s) => s.officialExamMode);
   const hud = useVialStore((s) => s.hud);
 
   const triggerTurnSignal = useVialStore((s) => s.triggerTurnSignal);
@@ -70,6 +71,7 @@ export function DrivingHUD() {
           : hud.missionCompleted
             ? 'Objetivo completado · puedes reiniciar o avanzar'
             : null;
+  const activeHint = officialExamMode ? null : coachingHint;
 
   return (
     <div data-testid="driving-hud" className="pointer-events-none absolute inset-0 z-10">
@@ -84,6 +86,11 @@ export function DrivingHUD() {
               {mission?.title ?? 'Práctica libre'}
             </p>
           </div>
+          {officialExamMode && (
+            <span className="shrink-0 rounded border border-rose-500/50 bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
+              SIN AYUDAS
+            </span>
+          )}
           {timeLeftS !== null && (
             <span
               className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
@@ -136,16 +143,16 @@ export function DrivingHUD() {
         </div>
 
         {/* Alerta de falta reciente o guía contextual */}
-        {(hud.latestFaultMessage || coachingHint) && (
+        {(hud.latestFaultMessage || activeHint) && (
           <p
             className={`mt-1.5 flex items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[10px] ${
-              hud.latestFaultSeverity === 'E' || lightsWarn
+              hud.latestFaultSeverity === 'E' || (!officialExamMode && lightsWarn)
                 ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
                 : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
             }`}
           >
             <AlertTriangle className="h-3 w-3 shrink-0" />
-            <span className="truncate">{coachingHint ?? hud.latestFaultMessage}</span>
+            <span className="truncate">{activeHint ?? hud.latestFaultMessage}</span>
           </p>
         )}
       </div>
@@ -190,24 +197,28 @@ export function DrivingHUD() {
               Embr.
             </span>
             <div className="relative h-2 flex-1 overflow-hidden rounded bg-slate-800">
-              {/* Banda de mordida 28%..65% */}
-              <div
-                className="absolute inset-y-0 bg-amber-400/30"
-                style={{ left: '28%', width: '37%' }}
-              />
+              {/* Banda de mordida 28%..65% (oculta en examen oficial sin ayudas) */}
+              {!officialExamMode && (
+                <div
+                  className="absolute inset-y-0 bg-amber-400/30"
+                  style={{ left: '28%', width: '37%' }}
+                />
+              )}
               <div
                 className={`absolute top-0 h-full w-1.5 -translate-x-1/2 rounded-sm ${
-                  hud.inFrictionZone ? 'bg-emerald-400' : 'bg-sky-300'
+                  !officialExamMode && hud.inFrictionZone ? 'bg-emerald-400' : 'bg-sky-300'
                 }`}
                 style={{ left: `${clutchPct}%` }}
               />
             </div>
             <span
               className={`w-10 text-right text-[9px] tabular-nums ${
-                hud.inFrictionZone ? 'font-semibold text-emerald-300' : 'text-slate-400'
+                !officialExamMode && hud.inFrictionZone
+                  ? 'font-semibold text-emerald-300'
+                  : 'text-slate-400'
               }`}
             >
-              {hud.inFrictionZone ? 'BITE' : `${Math.round(clutchPct)}%`}
+              {!officialExamMode && hud.inFrictionZone ? 'BITE' : `${Math.round(clutchPct)}%`}
             </span>
           </div>
         </div>

@@ -89,4 +89,13 @@ Formato: `ADR-XXX | Fecha | Estado | Decisión`. Cualquier cambio al contrato t�
   - **Interpolación `lerpAngleRad` y throttle 15 Hz en Replay**: `ReplayPlaybackRunner` interpola `yawRad` por camino más corto (sin saltos en `±π`) hacia `liveSimState` a 60 FPS y sincroniza el cursor React `uiTimeS` cada `>= 66 ms` (`HUD_SYNC_INTERVAL_MS`). Al desmontar `DebriefView`, `globalSimController.syncLiveStateSnapshot()` restaura el estado del simulador.
   - **Reutilización de `WorldScene`, `VehicleRig` y `CameraAndMirrors`**: se añaden props opcionales de override (`vehicleIdOverride`, `payloadKgOverride`, `cameraModeOverride`) y `AppShell` desmonta `SimulatorViewport` al abrir `debrief`, garantizando un único contexto WebGL activo simultáneamente.
 
+## ADR-013 | 2026-12-22 | Aceptada | Examen Teórico Estratificado 30P (M1–M8), Modo Práctico Sin Ayudas, Generador `%PDF-1.4` Offline y Calibrador en Barra Superior
+- **Contexto**: M8 completa el ciclo de certificación integrando un examen teórico aleatorio de 30 preguntas sobre el banco M1–M8 de M6, un modo de examen práctico oficial en dos etapas DGT sin ayudas visuales, exportación imprimible y descarga binaria PDF 100 % offline, y acceso global al calibrador de volante/gamepad desde la barra superior.
+- **Decisión**:
+  - **Sorteo estratificado determinístico de 30 preguntas**: `buildRandomizedTheoryExam(seed, track)` usa `mulberry32` tomando 3 preguntas de cada módulo M1–M8 (`24` base) más `6` adicionales sin duplicados; el umbral oficial replica DGT (`<= 3` fallos, `>= 90 %`).
+  - **Modo Examen Práctico Oficial sin ayudas visuales**: `officialExamMode` suprime en runtime la baliza verde 3D (`TrafficAgents3D`), la flecha de contramanillar (`VehicleRig`), la línea guía (`TacticalMinimap`), los consejos `coachingHint`, la banda ámbar de mordida y el sello `"BITE"` (`DrivingHUD`), y bloquea la activación de `Demo IA` (`autopilot`). Al finalizar, evalúa con `DrivingAuditor.getVerdict(stage)` y archiva el replay binario `VP3R` en Dexie v2 sin alterar `VIALPRO_DB_SCHEMA_VERSION = 2`.
+  - **Generador binario `%PDF-1.4` WinAnsi offline + `@media print`**: `generateCertificatePdfBytes` produce 1 página A4 Type1 (`/Helvetica`, `/Helvetica-Bold`, `/Encoding /WinAnsiEncoding`) con folio determinístico FNV-1a (`VP3D-2026-XXXXXX`), barras vectoriales de los 4 ejes `0–100`, desglose normativo e historial de hasta 12 faltas sin dependencias externas.
+  - **Calibrador de volante accesible desde `<header>`**: `#open-wheel-calibrator-btn` (`Volante / Mando`) convive en una sola fila de `57 px` en `1280x720` y `1440x900`, persistiendo `WheelCalibrationProfile` en `localStorage` y sincronizándolo reactivamente hacia `InputManager` dentro de `SimulationRunner`.
+
+
 

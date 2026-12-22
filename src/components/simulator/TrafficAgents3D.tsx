@@ -12,6 +12,7 @@ const PED_COLORS = ['#f59e0b', '#38bdf8', '#fb7185', '#a78bfa', '#34d399', '#e2e
 
 export function TrafficAgents3D() {
   const activeMissionId = useVialStore((s) => s.activeMissionId);
+  const officialExamMode = useVialStore((s) => s.officialExamMode);
   const mission = MISSIONS_BY_ID[activeMissionId];
 
   const bodiesRef = useRef<THREE.InstancedMesh>(null);
@@ -269,7 +270,7 @@ export function TrafficAgents3D() {
         <meshStandardMaterial color="#f1f5f9" roughness={0.7} />
       </instancedMesh>
 
-      {mission && (
+      {!officialExamMode && mission && (
         <mesh
           ref={beaconRef}
           geometry={geometries.beaconRing}

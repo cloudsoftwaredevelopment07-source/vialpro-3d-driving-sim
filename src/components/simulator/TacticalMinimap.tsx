@@ -46,6 +46,7 @@ const ZONE_LABELS: Record<'closed_track' | 'urban' | 'highway', string> = {
 
 export function TacticalMinimap() {
   const activeMissionId = useVialStore((s) => s.activeMissionId);
+  const officialExamMode = useVialStore((s) => s.officialExamMode);
   const hud = useVialStore((s) => s.hud);
   const mission = MISSIONS_BY_ID[activeMissionId];
   const graph = useMemo(() => createDefaultRoadGraph(), []);
@@ -162,8 +163,8 @@ export function TacticalMinimap() {
           );
         })}
 
-        {/* Línea y objetivo de misión */}
-        {targetPt && (
+        {/* Línea y objetivo de misión (oculta en examen oficial sin ayudas) */}
+        {!officialExamMode && targetPt && (
           <>
             <line
               x1={size / 2}

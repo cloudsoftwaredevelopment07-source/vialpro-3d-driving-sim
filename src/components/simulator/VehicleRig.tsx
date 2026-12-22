@@ -51,6 +51,7 @@ export function VehicleRig({
   const selectedVehicleId = vehicleIdOverride ?? storeVehicleId;
   const payloadKg = payloadKgOverride ?? storePayloadKg;
   const motoSteeringMode = useVialStore((s) => s.motoSteeringMode);
+  const officialExamMode = useVialStore((s) => s.officialExamMode);
   const weather = useVialStore((s) => s.weather);
   const timeOfDay = useVialStore((s) => s.timeOfDay);
 
@@ -303,6 +304,7 @@ export function VehicleRig({
       }
       if (arrowRef.current) {
         const showArrow =
+          !officialExamMode &&
           motoSteeringMode === 'countersteer_real' &&
           liveSimState.speedKmh > 15 &&
           Math.abs(liveSimState.leanDeg) > 0.8;

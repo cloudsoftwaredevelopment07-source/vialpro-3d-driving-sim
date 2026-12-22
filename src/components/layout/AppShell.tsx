@@ -9,6 +9,7 @@ import {
   Compass,
   Database,
   Flag,
+  Gamepad2,
   Gauge,
   GraduationCap,
   Layers,
@@ -37,12 +38,14 @@ import {
   type DbHealthResult,
 } from '../../core/persistence/dbHealth';
 import { HUD_SYNC_INTERVAL_MS, useVialStore, type AppSection } from '../../store/useVialStore';
+import { CertificationCenter } from '../certification/CertificationCenter';
 import { VirtualClassroom } from '../classroom/VirtualClassroom';
 import { DebriefView } from '../debrief/DebriefView';
 import { DrivingHUD } from '../simulator/DrivingHUD';
 import { InspectionLabView } from '../simulator/InspectionLabView';
 import { SimulatorViewport } from '../simulator/SimulatorViewport';
 import { TacticalMinimap } from '../simulator/TacticalMinimap';
+import { WheelCalibratorModal } from '../simulator/WheelCalibratorModal';
 import type { CameraMode, RoadZone, TimeOfDay } from '../../types';
 
 const NAV_ITEMS: readonly { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -93,6 +96,8 @@ export function AppShell() {
   const cameraMode = useVialStore((s) => s.cameraMode);
   const controlMode = useVialStore((s) => s.controlMode);
   const audioEnabled = useVialStore((s) => s.audioEnabled);
+  const officialExamMode = useVialStore((s) => s.officialExamMode);
+  const officialExamStage = useVialStore((s) => s.officialExamStage);
   const hud = useVialStore((s) => s.hud);
 
   const setActiveSection = useVialStore((s) => s.setActiveSection);
@@ -108,6 +113,9 @@ export function AppShell() {
   const setCameraMode = useVialStore((s) => s.setCameraMode);
   const setControlMode = useVialStore((s) => s.setControlMode);
   const setAudioEnabled = useVialStore((s) => s.setAudioEnabled);
+  const setWheelCalibratorOpen = useVialStore((s) => s.setWheelCalibratorOpen);
+  const finishOfficialPracticalExam = useVialStore((s) => s.finishOfficialPracticalExam);
+  const cancelOfficialPracticalExam = useVialStore((s) => s.cancelOfficialPracticalExam);
 
   const [missionFilter, setMissionFilter] = useState<'all' | RoadZone>('all');
   const [dbHealth, setDbHealth] = useState<DbHealthResult>({
@@ -177,12 +185,21 @@ export function AppShell() {
             })}
           </nav>
 
-          <div className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-xs tabular-nums xl:flex">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs tabular-nums">
+            <button
+              id="open-wheel-calibrator-btn"
+              type="button"
+              onClick={() => setWheelCalibratorOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/60 hover:text-sky-200"
+            >
+              <Gamepad2 className="h-3.5 w-3.5 text-sky-400" />
+              Volante / Mando
+            </button>
+            <span className="hidden items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300 xl:inline-flex">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              M7 Replay y Dexie
+              M8 Certificación
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300">
+            <span className="hidden items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300 xl:inline-flex">
               <Gauge className="h-3.5 w-3.5 text-sky-400" />
               HUD {Math.round(1000 / HUD_SYNC_INTERVAL_MS)} Hz
             </span>
@@ -203,11 +220,40 @@ export function AppShell() {
           <div className="lg:col-span-12">
             <DebriefView />
           </div>
+        ) : activeSection === 'certificacion' ? (
+          <div className="lg:col-span-12">
+            <CertificationCenter />
+          </div>
         ) : (
         <>
-        {activeSection === 'certificacion' && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200 lg:col-span-12">
-            Centro de certificación y constancia PDF programado para el hito M8. El banco completo de 40 preguntas ya está disponible en los quizzes del Aula Virtual.
+        {officialExamMode && (
+          <div
+            data-testid="official-exam-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/60 bg-amber-500/15 px-4 py-2.5 text-xs text-amber-100 lg:col-span-12"
+          >
+            <div className="font-semibold">
+              MODO EXAMEN PRÁCTICO OFICIAL DGT — SIN AYUDAS VISUALES (
+              {officialExamStage === 'circuito_cerrado' ? 'Circuito Cerrado' : 'Circulación Abierta'}
+              )
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                id="finish-official-exam-stage-btn"
+                type="button"
+                onClick={() => void finishOfficialPracticalExam()}
+                className="rounded-lg border border-emerald-400/70 bg-emerald-500/25 px-3 py-1 font-semibold text-emerald-100 hover:bg-emerald-500/35"
+              >
+                Finalizar y Evaluar Etapa
+              </button>
+              <button
+                id="abort-official-exam-btn"
+                type="button"
+                onClick={cancelOfficialPracticalExam}
+                className="rounded-lg border border-rose-400/60 bg-rose-500/20 px-2.5 py-1 font-medium text-rose-100 hover:bg-rose-500/30"
+              >
+                Cancelar Examen
+              </button>
+            </div>
           </div>
         )}
         {/* Columna izquierda: Escena 3D, HUD, Minimapa y 12 Misiones Progresivas */}
@@ -230,17 +276,24 @@ export function AppShell() {
               <button
                 id="toggle-autopilot"
                 type="button"
+                disabled={officialExamMode}
                 onClick={() =>
                   setControlMode(controlMode === 'autopilot' ? 'manual' : 'autopilot')
                 }
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                  controlMode === 'autopilot'
-                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
-                    : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  officialExamMode
+                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                    : controlMode === 'autopilot'
+                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                      : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
                 }`}
               >
                 <Play className="h-3 w-3" />
-                {controlMode === 'autopilot' ? 'Demo IA' : 'Manual'}
+                {officialExamMode
+                  ? 'Manual Oficial'
+                  : controlMode === 'autopilot'
+                    ? 'Demo IA'
+                    : 'Manual'}
               </button>
 
               <button
@@ -630,9 +683,16 @@ export function AppShell() {
           {/* Estado verificado de subsistemas */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Subsistemas Verificados (M0–M7)
+              Subsistemas Verificados (M0–M8)
             </h3>
             <ul className="space-y-2 text-xs">
+              <li className="flex items-center justify-between text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Award className="h-3.5 w-3.5 text-amber-400" />
+                  Certificación + Reporte PDF
+                </span>
+                <span className="text-emerald-400 tabular-nums">30P · DGT + PDF</span>
+              </li>
               <li className="flex items-center justify-between text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <PlayCircle className="h-3.5 w-3.5 text-sky-400" />
@@ -696,6 +756,7 @@ export function AppShell() {
         </>
         )}
       </main>
+      <WheelCalibratorModal />
     </div>
   );
 }

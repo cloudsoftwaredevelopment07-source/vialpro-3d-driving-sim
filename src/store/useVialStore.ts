@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type {
   CameraMode,
   DriveMode4x4,
+  ExamContextMode,
   LearningTrack,
   MotoSteeringMode,
   ReplayPackage,
@@ -13,7 +14,15 @@ import type {
 } from '../types';
 import type { ClassroomLabId } from '../data/curriculum';
 import { DEFAULT_MISSION_ID, MISSIONS_BY_ID } from '../data/missions';
+import {
+  createDefaultGamepadProfile,
+  type WheelCalibrationProfile,
+} from '../core/input/WheelCalibrator';
 import { progressRepository } from '../core/persistence/ProgressRepository';
+import type {
+  OfficialPracticalStageRecord,
+  OfficialTheoryExamResult,
+} from '../core/reports/CertificateGenerator';
 import {
   globalSimController,
   type SimControlMode,
@@ -36,6 +45,37 @@ export type AppSection =
 /** Frecuencia máxima de sincronización HUD (~15.15 Hz). */
 export const HUD_SYNC_INTERVAL_MS = 66;
 
+const WHEEL_PROFILE_STORAGE_KEY = 'vialpro_wheel_profile_v1';
+const THEORY_EXAM_STORAGE_KEY = 'vialpro_official_theory_v1';
+
+function loadStoredWheelProfile(): WheelCalibrationProfile {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(WHEEL_PROFILE_STORAGE_KEY);
+      if (raw) {
+        return JSON.parse(raw) as WheelCalibrationProfile;
+      }
+    }
+  } catch {
+    // Fallback al perfil predeterminado si localStorage no está disponible.
+  }
+  return createDefaultGamepadProfile();
+}
+
+function loadStoredTheoryResult(): OfficialTheoryExamResult | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(THEORY_EXAM_STORAGE_KEY);
+      if (raw) {
+        return JSON.parse(raw) as OfficialTheoryExamResult;
+      }
+    }
+  } catch {
+    // Ignorar error de lectura local.
+  }
+  return null;
+}
+
 export interface VialStoreState {
   activeSection: AppSection;
   activeMissionId: string;
@@ -56,6 +96,14 @@ export interface VialStoreState {
   activeClassroomLab: ClassroomLabId;
   classroomViewMode: 'modules' | 'labs';
   activeReplayId: string | null;
+  candidateName: string;
+  wheelCalibratorOpen: boolean;
+  wheelProfile: WheelCalibrationProfile;
+  officialExamMode: boolean;
+  officialExamStage: ExamContextMode | null;
+  officialTheoryResult: OfficialTheoryExamResult | null;
+  officialPracticalClosed: OfficialPracticalStageRecord | null;
+  officialPracticalOpen: OfficialPracticalStageRecord | null;
   lastHudSyncMs: number;
   hud: VehicleTelemetrySnapshot;
   setActiveSection: (section: AppSection) => void;
@@ -78,6 +126,13 @@ export interface VialStoreState {
   openClassroomLab: (lab: ClassroomLabId) => void;
   setClassroomViewMode: (mode: 'modules' | 'labs') => void;
   setActiveReplayId: (id: string | null) => void;
+  setCandidateName: (name: string) => void;
+  setWheelCalibratorOpen: (open: boolean) => void;
+  setWheelProfile: (profile: WheelCalibrationProfile) => void;
+  recordOfficialTheoryResult: (result: OfficialTheoryExamResult) => void;
+  startOfficialPracticalExam: (stage: ExamContextMode) => void;
+  finishOfficialPracticalExam: () => Promise<OfficialPracticalStageRecord | null>;
+  cancelOfficialPracticalExam: () => void;
   captureAndSaveActiveReplay: () => Promise<ReplayPackage>;
   hydrateFromPersistence: () => Promise<void>;
   triggerTurnSignal: (signal: 'left' | 'right' | 'hazards') => void;
@@ -109,6 +164,14 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   activeClassroomLab: 'clutch',
   classroomViewMode: 'modules',
   activeReplayId: null,
+  candidateName: 'Alumno VialPro 3D',
+  wheelCalibratorOpen: false,
+  wheelProfile: loadStoredWheelProfile(),
+  officialExamMode: false,
+  officialExamStage: null,
+  officialTheoryResult: loadStoredTheoryResult(),
+  officialPracticalClosed: null,
+  officialPracticalOpen: null,
   lastHudSyncMs: 0,
   hud: createTelemetrySnapshot(0),
 
@@ -236,6 +299,9 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   setCameraMode: (cameraMode) => set({ cameraMode }),
 
   setControlMode: (controlMode) => {
+    if (get().officialExamMode && controlMode === 'autopilot') {
+      return;
+    }
     globalSimController.setControlMode(controlMode);
     set({ controlMode });
   },
@@ -295,6 +361,145 @@ export const useVialStore = create<VialStoreState>((set, get) => ({
   setClassroomViewMode: (classroomViewMode) => set({ classroomViewMode }),
 
   setActiveReplayId: (activeReplayId) => set({ activeReplayId }),
+
+  setCandidateName: (candidateName) => set({ candidateName }),
+
+  setWheelCalibratorOpen: (wheelCalibratorOpen) => set({ wheelCalibratorOpen }),
+
+  setWheelProfile: (wheelProfile) => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(
+          WHEEL_PROFILE_STORAGE_KEY,
+          JSON.stringify(wheelProfile)
+        );
+      }
+    } catch {
+      // Ignorar fallo de cuota/acceso en localStorage.
+    }
+    set({ wheelProfile });
+  },
+
+  recordOfficialTheoryResult: (officialTheoryResult) => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(
+          THEORY_EXAM_STORAGE_KEY,
+          JSON.stringify(officialTheoryResult)
+        );
+      }
+    } catch {
+      // Ignorar fallo de almacenamiento local.
+    }
+    void progressRepository
+      .saveQuizScore('official-theory-30q', officialTheoryResult.scorePct)
+      .catch(() => {});
+    set({ officialTheoryResult });
+  },
+
+  startOfficialPracticalExam: (stage) => {
+    const {
+      selectedVehicleId,
+      payloadKg,
+      transmissionMode,
+      driveMode,
+      lastHudSyncMs,
+    } = get();
+
+    const targetMissionId =
+      stage === 'circuito_cerrado'
+        ? selectedVehicleId === 'moto-cb300r'
+          ? 'm03-moto-fast-a2'
+          : selectedVehicleId === 'pickup-hilux' ||
+              selectedVehicleId === 'pickup-chevy'
+            ? 'm04-hilux-hill-12pct'
+            : 'm05-parking-bay'
+        : 'm12-final-dgt-exam';
+
+    const mission = MISSIONS_BY_ID[targetMissionId] ?? MISSIONS_BY_ID[DEFAULT_MISSION_ID]!;
+    globalSimController.setControlMode('manual');
+    globalSimController.loadMission(mission, {
+      vehicleId: selectedVehicleId,
+      payloadKg,
+      transmission: transmissionMode,
+      driveMode,
+      motoSteeringMode: 'countersteer_real',
+    });
+
+    set({
+      officialExamMode: true,
+      officialExamStage: stage,
+      controlMode: 'manual',
+      motoSteeringMode: 'countersteer_real',
+      activeMissionId: mission.id,
+      timeOfDay: mission.timeOfDay,
+      weather: mission.weather,
+      activeSection: 'simulador',
+      hud: createTelemetrySnapshot(lastHudSyncMs),
+    });
+  },
+
+  finishOfficialPracticalExam: async () => {
+    const state = get();
+    if (!state.officialExamMode || !state.officialExamStage) {
+      return null;
+    }
+
+    const stage = state.officialExamStage;
+    const mission = globalSimController.getActiveMission();
+    const faults = [...globalSimController.auditor.getFaults()];
+    const theoryScore = state.officialTheoryResult?.scorePct ?? 100;
+    const inspectionScore = state.completedInspectionVehicles.includes(
+      state.selectedVehicleId
+    )
+      ? 100
+      : 0;
+    const verdict = globalSimController.auditor.getVerdict(stage, {
+      theoryScore,
+      inspectionScore,
+    });
+
+    const pkg = await get().captureAndSaveActiveReplay();
+
+    const record: OfficialPracticalStageRecord = {
+      stage,
+      missionId: mission.id,
+      missionTitle: mission.title,
+      vehicleId: state.selectedVehicleId,
+      transmission: state.transmissionMode,
+      driveMode: state.driveMode,
+      payloadKg: state.payloadKg,
+      durationS: pkg.meta.durationS,
+      progressRatio: liveSimState.missionProgressRatio,
+      verdict,
+      faults,
+      replayId: pkg.meta.id,
+      completedAtIso: pkg.meta.createdAtIso,
+    };
+
+    if (stage === 'circuito_cerrado') {
+      set({
+        officialPracticalClosed: record,
+        officialExamMode: false,
+        officialExamStage: null,
+        activeSection: 'certificacion',
+      });
+    } else {
+      set({
+        officialPracticalOpen: record,
+        officialExamMode: false,
+        officialExamStage: null,
+        activeSection: 'certificacion',
+      });
+    }
+    return record;
+  },
+
+  cancelOfficialPracticalExam: () =>
+    set({
+      officialExamMode: false,
+      officialExamStage: null,
+    }),
 
   captureAndSaveActiveReplay: async () => {
     const pkg = globalSimController.exportCurrentReplayPackage();

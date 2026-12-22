@@ -51,13 +51,14 @@ function SimulationRunner() {
   const controlMode = useVialStore((s) => s.controlMode);
   const audioEnabled = useVialStore((s) => s.audioEnabled);
   const weather = useVialStore((s) => s.weather);
+  const wheelProfile = useVialStore((s) => s.wheelProfile);
   const setControlMode = useVialStore((s) => s.setControlMode);
 
   const inputRef = useRef<InputManager | null>(null);
   const soundRef = useRef<SoundEngine | null>(null);
 
   useEffect(() => {
-    const manager = new InputManager();
+    const manager = new InputManager(useVialStore.getState().wheelProfile);
     inputRef.current = manager;
 
     const isEditable = (el: EventTarget | null): boolean => {
@@ -97,6 +98,10 @@ function SimulationRunner() {
       window.removeEventListener('blur', onBlur);
     };
   }, []);
+
+  useEffect(() => {
+    inputRef.current?.setCalibrationProfile(wheelProfile);
+  }, [wheelProfile]);
 
   // Audio Web Audio API se inicializa únicamente tras activación explícita del usuario
   useEffect(() => {

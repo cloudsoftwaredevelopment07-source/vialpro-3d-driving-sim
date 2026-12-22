@@ -210,7 +210,7 @@
     {
       "id": "M8",
       "title": "Centro de Certificación, Examen Final Integrador (Teórico + Práctico) y Reporte PDF",
-      "status": "not_started",
+      "status": "verified",
       "dependencies": [
         "M7"
       ],
@@ -227,7 +227,7 @@
         "browser 1280x720 (0 errores consola WebGL/JS)",
         "npm run verify:checkpoint"
       ],
-      "verifiedAt": null
+      "verifiedAt": "2026-12-22T22:18:00Z"
     },
     {
       "id": "M9",
