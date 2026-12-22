@@ -1,8 +1,12 @@
 import type {
   DriveMode4x4,
   MotoSteeringMode,
+  PedestrianState,
   SurfaceType,
+  TrafficLightState,
+  TrafficVehicleState,
   TransmissionType,
+  TurnSignalMode,
   VehicleCategory,
   VehicleId,
   VehicleTelemetrySnapshot,
@@ -236,15 +240,36 @@ export interface LiveSimState {
   drawCalls: number;
   dpr: number;
   previewTimeS: number;
+  simTimeS: number;
+  turnSignal: TurnSignalMode;
+  headlightsOn: boolean;
+  inFrictionZone: boolean;
+  clutchEngagement: number;
+  drivelineBindingActive: boolean;
+  stoppieActive: boolean;
+  lowsideFell: boolean;
+  speedLimitKmh: number;
+  headwaySeconds: number;
+  missionElapsedS: number;
+  missionProgressRatio: number;
+  missionCompleted: boolean;
+  faultCounts: { L: number; D: number; E: number };
+  latestFaultMessage: string | null;
+  latestFaultSeverity: 'L' | 'D' | 'E' | null;
+  verdictPassed: boolean;
+  competencyScore: number;
+  trafficVehicles: TrafficVehicleState[];
+  pedestrians: PedestrianState[];
+  signals: TrafficLightState[];
 }
 
 export const liveSimState: LiveSimState = {
   vehicleId: 'sedan-corolla',
   payloadKg: 0,
-  x: 0,
+  x: -42,
   y: 0,
-  z: 0,
-  yawRad: 0.45,
+  z: 120,
+  yawRad: 0,
   pitchRad: 0,
   rollRad: 0,
   speedKmh: 0,
@@ -272,6 +297,27 @@ export const liveSimState: LiveSimState = {
   drawCalls: 12,
   dpr: 1,
   previewTimeS: 0,
+  simTimeS: 0,
+  turnSignal: 'none',
+  headlightsOn: false,
+  inFrictionZone: false,
+  clutchEngagement: 0,
+  drivelineBindingActive: false,
+  stoppieActive: false,
+  lowsideFell: false,
+  speedLimitKmh: 30,
+  headwaySeconds: 99,
+  missionElapsedS: 0,
+  missionProgressRatio: 0,
+  missionCompleted: false,
+  faultCounts: { L: 0, D: 0, E: 0 },
+  latestFaultMessage: null,
+  latestFaultSeverity: null,
+  verdictPassed: true,
+  competencyScore: 100,
+  trafficVehicles: [],
+  pedestrians: [],
+  signals: [],
 };
 
 export function computeBootstrapDynamicMetrics(
@@ -321,6 +367,23 @@ export function resetLiveSimState(vehicleId: VehicleId, payloadKg = 0): void {
   liveSimState.cossalterShiftDeg = 0;
   liveSimState.kammUsageRatio = 0;
   liveSimState.ttcSeconds = 99;
+  liveSimState.turnSignal = 'none';
+  liveSimState.headlightsOn = false;
+  liveSimState.inFrictionZone = false;
+  liveSimState.clutchEngagement = 0;
+  liveSimState.drivelineBindingActive = false;
+  liveSimState.stoppieActive = false;
+  liveSimState.lowsideFell = false;
+  liveSimState.speedLimitKmh = 30;
+  liveSimState.headwaySeconds = 99;
+  liveSimState.missionElapsedS = 0;
+  liveSimState.missionProgressRatio = 0;
+  liveSimState.missionCompleted = false;
+  liveSimState.faultCounts = { L: 0, D: 0, E: 0 };
+  liveSimState.latestFaultMessage = null;
+  liveSimState.latestFaultSeverity = null;
+  liveSimState.verdictPassed = true;
+  liveSimState.competencyScore = 100;
 }
 
 /**
@@ -382,5 +445,25 @@ export function createTelemetrySnapshot(nowMs: number): VehicleTelemetrySnapshot
     drawCalls: Math.round(liveSimState.drawCalls),
     dpr: Number(liveSimState.dpr.toFixed(2)),
     syncedAtMs: nowMs,
+    turnSignal: liveSimState.turnSignal,
+    turnBlinkOn:
+      liveSimState.turnSignal !== 'none' &&
+      Math.floor(liveSimState.simTimeS * 3) % 2 === 0,
+    headlightsOn: liveSimState.headlightsOn,
+    inFrictionZone: liveSimState.inFrictionZone,
+    clutchEngagement: Number(liveSimState.clutchEngagement.toFixed(2)),
+    drivelineBindingActive: liveSimState.drivelineBindingActive,
+    stoppieActive: liveSimState.stoppieActive,
+    lowsideFell: liveSimState.lowsideFell,
+    speedLimitKmh: liveSimState.speedLimitKmh,
+    headwaySeconds: Number(liveSimState.headwaySeconds.toFixed(1)),
+    missionElapsedS: Number(liveSimState.missionElapsedS.toFixed(1)),
+    missionProgressRatio: liveSimState.missionProgressRatio,
+    missionCompleted: liveSimState.missionCompleted,
+    faultCounts: { ...liveSimState.faultCounts },
+    latestFaultMessage: liveSimState.latestFaultMessage,
+    latestFaultSeverity: liveSimState.latestFaultSeverity,
+    verdictPassed: liveSimState.verdictPassed,
+    competencyScore: Math.round(liveSimState.competencyScore),
   };
 }

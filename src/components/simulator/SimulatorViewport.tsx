@@ -1,13 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, addAfterEffect, addEffect, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { Box, Cpu, Gauge } from 'lucide-react';
 import type { VehicleId } from '../../types';
+import { VEHICLES } from '../../data/vehicles';
+import { SoundEngine } from '../../core/audio/SoundEngine';
 import { dprFromPerformanceFactor } from '../../core/graphics/CameraMath';
+import { InputManager } from '../../core/input/InputManager';
+import { globalSimController } from '../../core/sim/LiveSimController';
 import { BOOTSTRAP_VEHICLE_PROFILES, liveSimState } from '../../core/sim/liveSimState';
 import { useVialStore } from '../../store/useVialStore';
 import { detectWebGLSupport } from '../../utils/webglSupport';
 import { CameraAndMirrors } from './CameraAndMirrors';
+import { TrafficAgents3D } from './TrafficAgents3D';
 import { VehicleRig } from './VehicleRig';
 import { WeatherLighting } from './WeatherLighting';
 import { WorldScene } from './WorldScene';
@@ -36,6 +41,132 @@ class CanvasErrorBoundary extends React.Component<
     }
     return this.props.children;
   }
+}
+
+/**
+ * Ejecuta el lazo de simulación (InputManager -> LiveSimController 240 Hz -> SoundEngine opcional)
+ * fuera de React state para sostener 60 FPS sin renders por frame.
+ */
+function SimulationRunner() {
+  const controlMode = useVialStore((s) => s.controlMode);
+  const audioEnabled = useVialStore((s) => s.audioEnabled);
+  const weather = useVialStore((s) => s.weather);
+  const setControlMode = useVialStore((s) => s.setControlMode);
+
+  const inputRef = useRef<InputManager | null>(null);
+  const soundRef = useRef<SoundEngine | null>(null);
+
+  useEffect(() => {
+    const manager = new InputManager();
+    inputRef.current = manager;
+
+    const isEditable = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName.toLowerCase();
+      return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditable(e.target)) return;
+      if (
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowLeft' ||
+        e.code === 'ArrowRight' ||
+        e.code === 'Space'
+      ) {
+        e.preventDefault();
+      }
+      manager.setKeyDown(e.code);
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      manager.setKeyUp(e.code);
+    };
+
+    const onBlur = () => {
+      manager.clearKeys();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  // Audio Web Audio API se inicializa únicamente tras activación explícita del usuario
+  useEffect(() => {
+    if (audioEnabled) {
+      if (!soundRef.current) {
+        const eng = new SoundEngine();
+        eng.init();
+        soundRef.current = eng;
+      }
+    } else if (soundRef.current) {
+      soundRef.current.dispose();
+      soundRef.current = null;
+    }
+  }, [audioEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (soundRef.current) {
+        soundRef.current.dispose();
+        soundRef.current = null;
+      }
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(0.05, Math.max(0, delta));
+    const manager = inputRef.current;
+    if (!manager) return;
+
+    const inputFrame = manager.step(dt);
+    let activeMode = controlMode;
+    if (
+      activeMode === 'autopilot' &&
+      (inputFrame.throttle > 0.2 ||
+        inputFrame.brake > 0.2 ||
+        Math.abs(inputFrame.steer) > 0.2 ||
+        inputFrame.shiftUpPressed ||
+        inputFrame.shiftDownPressed)
+    ) {
+      activeMode = 'manual';
+      setControlMode('manual');
+    }
+
+    globalSimController.step(dt, inputFrame, activeMode);
+
+    if (audioEnabled && soundRef.current) {
+      const spec = VEHICLES[liveSimState.vehicleId];
+      soundRef.current.update(
+        {
+          rpm: liveSimState.rpm,
+          idleRpm: spec.idleRpm,
+          redlineRpm: spec.redlineRpm,
+          cylinders: spec.cylinders,
+          soundProfile: spec.soundProfile,
+          throttle: liveSimState.throttle,
+          engineRunning: liveSimState.engineRunning,
+          stalled: liveSimState.stalled,
+          speedMs: liveSimState.speedKmh / 3.6,
+          kammUsageRatio: liveSimState.kammUsageRatio,
+          surfaceType: liveSimState.surface,
+          weather,
+          turnSignalActive: liveSimState.turnSignal !== 'none',
+          hornActive: inputFrame.hornActive,
+        },
+        dt
+      );
+    }
+  });
+
+  return null;
 }
 
 /**
@@ -91,8 +222,8 @@ function DegradedWebGLFallback({
         Simulador 3D — modo degradado sin WebGL — {profile.oemRef}
       </h2>
       <p className="mt-1 max-w-md text-sm text-slate-400">
-        El entorno actual no expone contexto WebGL2/WebGL. El motor de estado mutable,
-        Zustand a 15 Hz y los módulos procedurales permanecen operativos.
+        El entorno actual no expone contexto WebGL2/WebGL. El motor físico 240 Hz,
+        el tráfico IA IDM/MOBIL, el HUD y el minimapa táctico permanecen operativos.
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-3 text-xs text-slate-300 tabular-nums">
         <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1">
@@ -129,7 +260,7 @@ export function SimulatorViewport() {
         <Canvas
           shadows
           dpr={[0.85, Math.min(1.5, dpr)]}
-          camera={{ position: [-60, 6, 100], fov: 55, near: 0.1, far: 600 }}
+          camera={{ position: [-52, 5.2, 120], fov: 50, near: 0.1, far: 600 }}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
           <PerformanceMonitor
@@ -137,9 +268,11 @@ export function SimulatorViewport() {
               setDpr(dprFromPerformanceFactor(factor));
             }}
           />
+          <SimulationRunner />
           <SceneTelemetry />
           <WeatherLighting />
           <WorldScene />
+          <TrafficAgents3D />
           <VehicleRig />
           <CameraAndMirrors />
         </Canvas>

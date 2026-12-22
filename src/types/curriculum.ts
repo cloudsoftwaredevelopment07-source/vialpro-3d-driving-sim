@@ -1,4 +1,10 @@
-import type { VehicleId, WeatherCondition, TimeOfDay } from './vehicle';
+import type {
+  DriveMode4x4,
+  TimeOfDay,
+  TransmissionType,
+  VehicleId,
+  WeatherCondition,
+} from './vehicle';
 
 export type LearningTrack = 'moto' | 'four_wheel' | 'integral';
 
@@ -58,4 +64,12 @@ export interface MissionSpec {
   timeLimitSeconds?: number;
   minSpeedKmh?: number;
   objectives: readonly string[];
+  spawnX?: number;
+  spawnZ?: number;
+  spawnYawRad?: number;
+  targetX?: number;
+  targetZ?: number;
+  targetRadiusM?: number;
+  recommendedTransmission?: TransmissionType;
+  recommendedDriveMode?: DriveMode4x4;
 }

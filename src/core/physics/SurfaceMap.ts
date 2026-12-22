@@ -82,6 +82,31 @@ export const DEFAULT_TRACK_SURFACE_ZONES: readonly SurfaceZone[] = [
   { id: 'zone-wet-pad', surface: 'asphalt_wet', minX: -48, maxX: -20, minZ: -20, maxZ: 20 },
 ];
 
+/**
+ * Zonas espaciales reconciliadas con la geometría 3D real de SceneLayout.ts y RoadGraph.ts.
+ */
+export const WORLD_SURFACE_ZONES: readonly SurfaceZone[] = [
+  { id: 'world-ramp-12', surface: 'ramp_12pct', minX: -5, maxX: 15, minZ: 149.8, maxZ: 154.2 },
+  { id: 'world-gravel', surface: 'gravel', minX: 25, maxX: 55, minZ: 150, maxZ: 170 },
+  { id: 'world-wet-pad', surface: 'asphalt_wet', minX: -55, maxX: -25, minZ: 140, maxZ: 150 },
+  { id: 'world-paint-cw-north', surface: 'road_paint', minX: -4.5, maxX: 4.5, minZ: -10.1, maxZ: -6.9 },
+  { id: 'world-paint-cw-east', surface: 'road_paint', minX: 6.9, maxX: 10.1, minZ: -4.5, maxZ: 4.5 },
+  { id: 'world-paint-cw-rb', surface: 'road_paint', minX: 105.5, maxX: 114.5, minZ: 18.5, maxZ: 21.5 },
+];
+
+/** Elevación visual/física de la escena 3D incluyendo la rampa de pendiente 12 %. */
+export function queryWorldElevationAt(x: number, z: number): number {
+  if (z >= 149.8 && z <= 154.2) {
+    if (x >= -5 && x <= 15) {
+      return Math.max(0, Math.min(2.4, (x + 5) * 0.12));
+    }
+    if (x > 15 && x <= 23) {
+      return 2.4 * Math.max(0, 1 - (x - 15) / 8);
+    }
+  }
+  return 0;
+}
+
 export function getSurfaceProperties(
   surface: SurfaceType,
   weather: WeatherCondition = 'dry'

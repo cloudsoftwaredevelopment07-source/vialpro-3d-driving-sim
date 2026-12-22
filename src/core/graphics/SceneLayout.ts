@@ -450,6 +450,7 @@ export function estimateSceneDrawCalls(opts: {
   rain: boolean;
   shadows: boolean;
   mirrors: boolean;
+  traffic?: boolean;
 }): number {
   const rig = RIG_DRAW_CALLS[opts.category];
   const worldMain = WORLD_INSTANCED_MESH_COUNT + WORLD_STANDALONE_MESH_COUNT;
@@ -457,5 +458,6 @@ export function estimateSceneDrawCalls(opts: {
   const rigShadows = opts.shadows ? rig.shadowCasters : 0;
   const rainCalls = opts.rain ? 1 : 0;
   const mirrorCalls = opts.mirrors ? (opts.category === 'motorcycle' ? 2 : 1) : 0;
-  return worldMain + worldShadows + rig.main + rigShadows + rainCalls + mirrorCalls;
+  const trafficCalls = opts.traffic ? (opts.shadows ? 9 : 7) : 0;
+  return worldMain + worldShadows + rig.main + rigShadows + rainCalls + mirrorCalls + trafficCalls;
 }

@@ -1,22 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { getLightingPreset } from '../../core/graphics/CameraMath';
 import { createProceduralPbrSet } from '../../core/graphics/ProceduralPBR';
 import {
-  SHOWCASE_SPEED_MS,
   computeBedCargoCrates,
   computeRigBodyOffsets,
-  computeShowcasePose,
 } from '../../core/graphics/SceneLayout';
 import {
   BOOTSTRAP_VEHICLE_PROFILES,
   liveSimState,
-  stepPreviewIdleTelemetry,
 } from '../../core/sim/liveSimState';
 import { useVialStore } from '../../store/useVialStore';
 
-const GRAVITY_MS2 = 9.80665;
 const CRATE_SLOTS: readonly [number, number, number][] = [
   [-0.45, 0.17, -0.34],
   [-0.45, 0.17, 0.34],
@@ -45,11 +40,10 @@ export function VehicleRig() {
   const selectedVehicleId = useVialStore((s) => s.selectedVehicleId);
   const payloadKg = useVialStore((s) => s.payloadKg);
   const motoSteeringMode = useVialStore((s) => s.motoSteeringMode);
-  const timeOfDay = useVialStore((s) => s.timeOfDay);
   const weather = useVialStore((s) => s.weather);
+  const timeOfDay = useVialStore((s) => s.timeOfDay);
 
   const profile = BOOTSTRAP_VEHICLE_PROFILES[selectedVehicleId];
-  const lighting = useMemo(() => getLightingPreset(timeOfDay, weather), [timeOfDay, weather]);
   const isMoto = profile.category === 'motorcycle';
   const isPickup = profile.category === 'pickup';
   const isSuv = profile.category === 'suv';
@@ -77,6 +71,7 @@ export function VehicleRig() {
   const steerGroupRef = useRef<THREE.Group>(null);
   const arrowRef = useRef<THREE.Group>(null);
   const sideStandRef = useRef<THREE.Mesh>(null);
+  const coneRef = useRef<THREE.Mesh>(null);
   const tiresRef = useRef<THREE.InstancedMesh>(null);
   const rimsRef = useRef<THREE.InstancedMesh>(null);
   const frontLightsRef = useRef<THREE.InstancedMesh>(null);
@@ -88,7 +83,6 @@ export function VehicleRig() {
   const riderRef = useRef<THREE.InstancedMesh>(null);
 
   const wheelSpinRef = useRef(0);
-  const smoothLeanDegRef = useRef(0);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const headlightTargetL = useMemo(() => new THREE.Object3D(), []);
   const headlightTargetR = useMemo(() => new THREE.Object3D(), []);
@@ -251,43 +245,9 @@ export function VehicleRig() {
 
   useFrame((_, delta) => {
     const dt = Math.min(0.05, Math.max(0, delta));
-    stepPreviewIdleTelemetry(dt);
+    const speedMs = liveSimState.speedKmh / 3.6;
 
-    const speedMs = isMoto ? SHOWCASE_SPEED_MS.moto : SHOWCASE_SPEED_MS.car;
-    const pose = computeShowcasePose(liveSimState.previewTimeS, isMoto);
-    liveSimState.x = pose.x;
-    liveSimState.y = 0;
-    liveSimState.z = pose.z;
-    liveSimState.yawRad = pose.yawRad;
-    liveSimState.speedKmh = speedMs * 3.6;
-
-    if (isMoto) {
-      // Giro izquierdo (curvature > 0) => inclinación izquierda (-rollRad sobre +X)
-      const targetLeanDeg = Math.max(
-        -30,
-        Math.min(30, (-Math.atan((speedMs * speedMs * pose.curvature) / GRAVITY_MS2) * 180) / Math.PI)
-      );
-      const blend = 1 - Math.exp(-6 * dt);
-      smoothLeanDegRef.current += (targetLeanDeg - smoothLeanDegRef.current) * blend;
-      liveSimState.leanDeg = smoothLeanDegRef.current;
-      liveSimState.rollRad = (smoothLeanDegRef.current * Math.PI) / 180;
-      liveSimState.cossalterShiftDeg = smoothLeanDegRef.current * 0.14;
-      liveSimState.pitchRad = 0;
-      liveSimState.steeringRad = Math.max(
-        -0.35,
-        Math.min(0.35, Math.atan(profile.wheelbaseM * pose.curvature) * 0.65)
-      );
-    } else {
-      const steer = Math.max(
-        -0.45,
-        Math.min(0.45, Math.atan(profile.wheelbaseM * pose.curvature))
-      );
-      const squatOffsets = computeRigBodyOffsets(profile, liveSimState.rearSquatM);
-      liveSimState.steeringRad = steer;
-      liveSimState.leanDeg = 0;
-      liveSimState.cossalterShiftDeg = 0;
-      liveSimState.rollRad = -speedMs * speedMs * pose.curvature * 0.012;
-      liveSimState.pitchRad = squatOffsets.pitchRad;
+    if (!isMoto) {
       wheelSpinRef.current = (wheelSpinRef.current + (speedMs * dt) / wheelRadius) % (Math.PI * 2);
     }
 
@@ -307,13 +267,34 @@ export function VehicleRig() {
       }
     }
 
+    // Faros dinámicos sin recompilar shaders (controlados por L o clima)
+    const beamOn = liveSimState.headlightsOn;
+    const spotIntensity = beamOn
+      ? timeOfDay === 'night'
+        ? weather === 'rain'
+          ? 4.8
+          : 4.2
+        : 2.0
+      : 0;
+    if (headlightRefL.current) {
+      headlightRefL.current.intensity = isMoto ? spotIntensity * 1.4 : spotIntensity;
+    }
+    if (headlightRefR.current) {
+      headlightRefR.current.intensity = spotIntensity;
+    }
+    if (coneRef.current) {
+      coneRef.current.visible = beamOn && (timeOfDay !== 'day' || weather === 'rain');
+    }
+
     if (isMoto) {
       if (steerGroupRef.current) {
         steerGroupRef.current.rotation.y = liveSimState.steeringRad;
       }
       if (arrowRef.current) {
         const showArrow =
-          motoSteeringMode === 'countersteer_real' && liveSimState.speedKmh > 15;
+          motoSteeringMode === 'countersteer_real' &&
+          liveSimState.speedKmh > 15 &&
+          Math.abs(liveSimState.leanDeg) > 0.8;
         arrowRef.current.visible = showArrow;
         if (showArrow) {
           const pushSide = liveSimState.leanDeg <= 0 ? -0.3 : 0.3;
@@ -321,8 +302,7 @@ export function VehicleRig() {
         }
       }
       if (sideStandRef.current) {
-        const deployed = liveSimState.sideStandDown || liveSimState.speedKmh < 0.5;
-        sideStandRef.current.rotation.z = deployed ? 0.55 : -1.25;
+        sideStandRef.current.rotation.z = liveSimState.sideStandDown ? 0.55 : -1.25;
       }
     } else if (tiresRef.current && rimsRef.current) {
       const wheelCoords: readonly [number, number, boolean][] = [
@@ -346,7 +326,7 @@ export function VehicleRig() {
     }
   });
 
-  const beamVisible = lighting.headlightIntensity > 0;
+  const beamVisible = timeOfDay === 'night' || weather === 'rain' || timeOfDay === 'sunset';
 
   if (isMoto) {
     return (
@@ -438,26 +418,29 @@ export function VehicleRig() {
         <spotLight
           ref={headlightRefL}
           position={[0.64, 0.9, 0]}
-          intensity={lighting.headlightIntensity * 1.4}
+          intensity={0}
           angle={0.42}
           penumbra={0.5}
           distance={32}
           color="#e0f2fe"
           castShadow={false}
         />
-        {beamVisible && (
-          <mesh position={[3.85, 0.56, 0]} rotation={[0, 0, Math.PI / 2 - 0.08]}>
-            <coneGeometry args={[0.92, 6.5, 12, 1, true]} />
-            <meshBasicMaterial
-              color="#bae6fd"
-              transparent
-              opacity={0.055}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-        )}
+        <mesh
+          ref={coneRef}
+          position={[3.85, 0.56, 0]}
+          rotation={[0, 0, Math.PI / 2 - 0.08]}
+          visible={false}
+        >
+          <coneGeometry args={[0.92, 6.5, 12, 1, true]} />
+          <meshBasicMaterial
+            color="#bae6fd"
+            transparent
+            opacity={0.055}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
       </group>
     );
   }
@@ -577,7 +560,7 @@ export function VehicleRig() {
       <spotLight
         ref={headlightRefL}
         position={[profile.lengthM * 0.45, wheelRadius + profile.heightM * 0.24, -profile.widthM * 0.3]}
-        intensity={lighting.headlightIntensity}
+        intensity={0}
         angle={0.44}
         penumbra={0.5}
         distance={36}
@@ -587,29 +570,29 @@ export function VehicleRig() {
       <spotLight
         ref={headlightRefR}
         position={[profile.lengthM * 0.45, wheelRadius + profile.heightM * 0.24, profile.widthM * 0.3]}
-        intensity={lighting.headlightIntensity}
+        intensity={0}
         angle={0.44}
         penumbra={0.5}
         distance={36}
         color="#e0f2fe"
         castShadow={false}
       />
-      {beamVisible && (
-        <mesh
-          position={[profile.lengthM * 0.45 + 3.8, wheelRadius + 0.2, 0]}
-          rotation={[0, 0, Math.PI / 2 - 0.07]}
-        >
-          <coneGeometry args={[1.35, 7.6, 14, 1, true]} />
-          <meshBasicMaterial
-            color="#bae6fd"
-            transparent
-            opacity={0.055}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
+      <mesh
+        ref={coneRef}
+        position={[profile.lengthM * 0.45 + 3.8, wheelRadius + 0.2, 0]}
+        rotation={[0, 0, Math.PI / 2 - 0.07]}
+        visible={false}
+      >
+        <coneGeometry args={[1.35, 7.6, 14, 1, true]} />
+        <meshBasicMaterial
+          color="#bae6fd"
+          transparent
+          opacity={0.055}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
     </group>
   );
 }

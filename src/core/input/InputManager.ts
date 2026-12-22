@@ -31,6 +31,8 @@ export interface DrivingInputFrame {
   readonly cycleCamera: boolean;
   readonly scanMirrorLeft: boolean;
   readonly scanMirrorRight: boolean;
+  readonly restartEnginePressed: boolean;
+  readonly resetMissionPressed: boolean;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -185,6 +187,8 @@ export class InputManager {
       cycleCamera: this.consumeEdge('KeyV'),
       scanMirrorLeft: this.consumeEdge('Digit1'),
       scanMirrorRight: this.consumeEdge('Digit2'),
+      restartEnginePressed: this.consumeEdge('KeyI'),
+      resetMissionPressed: this.consumeEdge('KeyR'),
     };
   }
 }

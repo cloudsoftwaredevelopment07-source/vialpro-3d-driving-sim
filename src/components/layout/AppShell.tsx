@@ -8,18 +8,26 @@ import {
   CloudRain,
   Compass,
   Database,
+  Flag,
   Gauge,
   GraduationCap,
   Layers,
   Moon,
+  Play,
   PlayCircle,
+  RotateCcw,
   ShieldCheck,
   Sun,
   Sunset,
   Truck,
+  Users,
+  Volume2,
+  VolumeX,
   Weight,
   Wrench,
 } from 'lucide-react';
+import { MISSIONS, MISSIONS_BY_ID } from '../../data/missions';
+import { VEHICLES } from '../../data/vehicles';
 import {
   BOOTSTRAP_VEHICLE_LIST,
   BOOTSTRAP_VEHICLE_PROFILES,
@@ -29,8 +37,10 @@ import {
   type DbHealthResult,
 } from '../../core/persistence/dbHealth';
 import { HUD_SYNC_INTERVAL_MS, useVialStore, type AppSection } from '../../store/useVialStore';
+import { DrivingHUD } from '../simulator/DrivingHUD';
 import { SimulatorViewport } from '../simulator/SimulatorViewport';
-import type { CameraMode, TimeOfDay } from '../../types';
+import { TacticalMinimap } from '../simulator/TacticalMinimap';
+import type { CameraMode, RoadZone, TimeOfDay } from '../../types';
 
 const NAV_ITEMS: readonly { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'simulador', label: 'Simulador 3D', icon: Compass },
@@ -54,24 +64,49 @@ const CAMERA_MODES: readonly { id: CameraMode; label: string; motoLabel?: string
   { id: 'orbit', label: 'Órbita' },
 ];
 
+const ZONE_FILTER_TABS: readonly { id: 'all' | RoadZone; label: string }[] = [
+  { id: 'all', label: 'Catálogo (12)' },
+  { id: 'closed_track', label: 'Pista Cerrada' },
+  { id: 'urban', label: 'Urbana' },
+  { id: 'highway', label: 'Autopista' },
+];
+
+const ZONE_BADGE_LABELS: Record<RoadZone, string> = {
+  closed_track: 'Pista',
+  urban: 'Urbana',
+  highway: 'Autopista',
+};
+
 export function AppShell() {
   const activeSection = useVialStore((s) => s.activeSection);
+  const activeMissionId = useVialStore((s) => s.activeMissionId);
   const selectedVehicleId = useVialStore((s) => s.selectedVehicleId);
   const payloadKg = useVialStore((s) => s.payloadKg);
+  const transmissionMode = useVialStore((s) => s.transmissionMode);
   const driveMode = useVialStore((s) => s.driveMode);
+  const motoSteeringMode = useVialStore((s) => s.motoSteeringMode);
   const timeOfDay = useVialStore((s) => s.timeOfDay);
   const weather = useVialStore((s) => s.weather);
   const cameraMode = useVialStore((s) => s.cameraMode);
+  const controlMode = useVialStore((s) => s.controlMode);
+  const audioEnabled = useVialStore((s) => s.audioEnabled);
   const hud = useVialStore((s) => s.hud);
 
   const setActiveSection = useVialStore((s) => s.setActiveSection);
+  const selectMission = useVialStore((s) => s.selectMission);
+  const restartMission = useVialStore((s) => s.restartMission);
   const selectVehicle = useVialStore((s) => s.selectVehicle);
   const setPayloadKg = useVialStore((s) => s.setPayloadKg);
+  const setTransmissionMode = useVialStore((s) => s.setTransmissionMode);
   const setDriveMode = useVialStore((s) => s.setDriveMode);
+  const setMotoSteeringMode = useVialStore((s) => s.setMotoSteeringMode);
   const setTimeOfDay = useVialStore((s) => s.setTimeOfDay);
   const setWeather = useVialStore((s) => s.setWeather);
   const setCameraMode = useVialStore((s) => s.setCameraMode);
+  const setControlMode = useVialStore((s) => s.setControlMode);
+  const setAudioEnabled = useVialStore((s) => s.setAudioEnabled);
 
+  const [missionFilter, setMissionFilter] = useState<'all' | RoadZone>('all');
   const [dbHealth, setDbHealth] = useState<DbHealthResult>({
     ready: false,
     schemaVersion: 1,
@@ -89,9 +124,13 @@ export function AppShell() {
   }, []);
 
   const profile = BOOTSTRAP_VEHICLE_PROFILES[selectedVehicleId];
+  const fullSpec = VEHICLES[selectedVehicleId];
+  const activeMission = MISSIONS_BY_ID[activeMissionId];
   const isMoto = profile.category === 'motorcycle';
   const hasPayloadOptions = profile.payloadOptionsKg.length > 1;
   const hasDriveModes = profile.availableDriveModes.length > 1;
+  const filteredMissions =
+    missionFilter === 'all' ? MISSIONS : MISSIONS.filter((m) => m.zone === missionFilter);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -137,7 +176,7 @@ export function AppShell() {
           <div className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-xs tabular-nums xl:flex">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              M4 Escena 3D
+              M5 Tráfico y HUD
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300">
               <Gauge className="h-3.5 w-3.5 text-sky-400" />
@@ -147,38 +186,79 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-[1440px] grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-12">
-        {/* Columna izquierda: Escena 3D de calibración y barra de entorno */}
+      <main className="mx-auto grid max-w-[1440px] grid-cols-1 gap-4 px-4 py-3.5 lg:grid-cols-12">
+        {/* Columna izquierda: Escena 3D, HUD, Minimapa y 12 Misiones Progresivas */}
         <section className="flex flex-col gap-3 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2">
             <div className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: profile.accentHex }}
               />
-              <span className="text-sm font-semibold text-slate-100">
+              <span className="text-xs font-semibold text-slate-100">
                 {profile.oemRef}
               </span>
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                {profile.transmissionLabel}
+              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                {transmissionMode}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                id="toggle-autopilot"
+                type="button"
+                onClick={() =>
+                  setControlMode(controlMode === 'autopilot' ? 'manual' : 'autopilot')
+                }
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                  controlMode === 'autopilot'
+                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                    : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                <Play className="h-3 w-3" />
+                {controlMode === 'autopilot' ? 'Demo IA' : 'Manual'}
+              </button>
+
+              <button
+                id="reset-mission"
+                type="button"
+                onClick={restartMission}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-slate-700 hover:text-slate-100"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reiniciar
+              </button>
+
+              <button
+                id="toggle-audio"
+                type="button"
+                onClick={() => setAudioEnabled(!audioEnabled)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                  audioEnabled
+                    ? 'border-sky-500/50 bg-sky-500/15 text-sky-300'
+                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+                aria-label={audioEnabled ? 'Desactivar audio' : 'Activar audio'}
+              >
+                {audioEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                Audio
+              </button>
+
+              <div className="flex items-center gap-0.5 rounded-lg border border-slate-800 bg-slate-950 p-0.5">
                 {TIME_OPTIONS.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     id={`time-${id}`}
                     type="button"
                     onClick={() => setTimeOfDay(id)}
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
                       timeOfDay === id
                         ? 'bg-sky-500/20 text-sky-300'
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" />
+                    <Icon className="h-3 w-3" />
                     {label}
                   </button>
                 ))}
@@ -188,19 +268,19 @@ export function AppShell() {
                 id="weather-toggle"
                 type="button"
                 onClick={() => setWeather(weather === 'dry' ? 'rain' : 'dry')}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
                   weather === 'rain'
                     ? 'border-sky-500/50 bg-sky-500/15 text-sky-300'
                     : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
                 }`}
               >
-                <CloudRain className="h-3.5 w-3.5" />
+                <CloudRain className="h-3 w-3" />
                 {weather === 'rain' ? 'Lluvia (mojado)' : 'Seco'}
               </button>
             </div>
           </div>
 
-          <div className="relative h-[390px] w-full xl:h-[440px]">
+          <div className="relative h-[450px] w-full xl:h-[500px]">
             <SimulatorViewport />
             <div
               role="group"
@@ -229,23 +309,25 @@ export function AppShell() {
                 );
               })}
             </div>
+            <TacticalMinimap />
+            <DrivingHUD />
           </div>
 
           {/* Tira de telemetría sincronizada a 15 Hz desde liveSimState */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">RPM Motor</p>
-              <p className="mt-1 text-lg font-bold text-slate-100 tabular-nums">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">RPM Motor</p>
+              <p className="mt-0.5 text-lg font-bold text-slate-100 tabular-nums">
                 {hud.rpm} <span className="text-xs font-normal text-slate-400">rpm</span>
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">
                 {isMoto ? 'Inclinación / Cossalter' : 'Estabilidad SSF'}
               </p>
               <p
-                className={`mt-1 text-lg font-bold tabular-nums ${
+                className={`mt-0.5 text-lg font-bold tabular-nums ${
                   !isMoto && hud.ssf < 1.05 ? 'text-amber-400' : 'text-emerald-400'
                 }`}
               >
@@ -259,22 +341,22 @@ export function AppShell() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">
                 {isMoto ? 'Rake / Trail' : 'Squat Trasero'}
               </p>
-              <p className="mt-1 text-lg font-bold text-sky-300 tabular-nums">
+              <p className="mt-0.5 text-lg font-bold text-sky-300 tabular-nums">
                 {isMoto
                   ? `${profile.rakeDeg}° / ${profile.trailMm}mm`
                   : `${(hud.rearSquatM * 100).toFixed(1)} cm`}
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-slate-400">
                 Presupuesto Render
               </p>
-              <p className="mt-1 text-lg font-bold text-slate-100 tabular-nums">
+              <p className="mt-0.5 text-lg font-bold text-slate-100 tabular-nums">
                 {hud.fps} <span className="text-xs font-normal text-slate-400">FPS</span>
                 <span className="ml-2 text-xs font-normal text-slate-400">
                   {hud.drawCalls} DC
@@ -283,16 +365,88 @@ export function AppShell() {
             </div>
           </div>
 
-          {/* Resumen de estado del módulo seleccionado en barra superior */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-xs text-slate-300">
-            <span className="font-semibold text-sky-300">
-              Vista activa ({NAV_ITEMS.find((n) => n.id === activeSection)?.label}):
-            </span>{' '}
-            Escena 3D unificada (M4) con Pista Cerrada, Zona Urbana semaforizada, rotonda y Autopista
-            2×2 instanciadas, rigs procedurales para los 5 perfiles, iluminación día/atardecer/noche,
-            lluvia instanciada y retrovisores{' '}
-            <code className="rounded bg-slate-950 px-1.5 py-0.5 text-slate-200">useFBO</code>{' '}
-            (256×128).
+          {/* Catálogo de 12 Misiones Progresivas */}
+          <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+                <Flag className="h-4 w-4 text-emerald-400" />
+                Misiones Progresivas (M01–M12)
+              </h2>
+              <div className="flex flex-wrap items-center gap-1">
+                {ZONE_FILTER_TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setMissionFilter(tab.id)}
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                      missionFilter === tab.id
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {filteredMissions.map((m) => {
+                const selected = m.id === activeMissionId;
+                return (
+                  <button
+                    key={m.id}
+                    id={`mission-${m.id}`}
+                    type="button"
+                    onClick={() => selectMission(m.id)}
+                    className={`flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                      selected
+                        ? 'border-emerald-500/60 bg-emerald-500/10 text-slate-100'
+                        : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1.5">
+                      <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                        {m.code}
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {ZONE_BADGE_LABELS[m.zone]} · {m.shortVehicleTag}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs font-semibold leading-snug text-slate-100">
+                      {m.title}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeMission && (
+              <div className="mt-3 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-300">
+                <p className="font-semibold text-emerald-300">
+                  {activeMission.code} — {activeMission.title}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">{activeMission.description}</p>
+                <ul className="mt-1.5 grid grid-cols-1 gap-1 text-[11px] text-slate-300 sm:grid-cols-3">
+                  {activeMission.objectives.map((obj, idx) => (
+                    <li key={idx} className="truncate">
+                      • {obj}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 border-t border-slate-800 pt-1.5 text-[10px] text-slate-400">
+                  Controles: <kbd className="rounded bg-slate-900 px-1 text-slate-200">W/A/S/D</kbd> conducción ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">E/Q</kbd> marchas ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">C</kbd> embrague ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">Z/X/H</kbd> intermitentes ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">L</kbd> luces ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">J</kbd> pata ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">1/2</kbd> espejos ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">I</kbd> arranque ·{' '}
+                  <kbd className="rounded bg-slate-900 px-1 text-slate-200">R</kbd> reiniciar
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
@@ -316,7 +470,7 @@ export function AppShell() {
                     id={`vehicle-${v.id}`}
                     type="button"
                     onClick={() => selectVehicle(v.id)}
-                    className={`flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                    className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors ${
                       selected
                         ? 'border-sky-500/60 bg-sky-500/10 text-slate-100'
                         : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
@@ -328,7 +482,7 @@ export function AppShell() {
                         {v.powerHp} hp / {v.torqueNm} Nm
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-slate-400">
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
                       {v.name} · {v.curbMassKg.toLocaleString('es-ES')} kg · batalla{' '}
                       {v.wheelbaseM.toFixed(3)} m
                     </p>
@@ -338,18 +492,41 @@ export function AppShell() {
             </div>
           </div>
 
-          {/* Controles de carga en batea y tracción */}
+          {/* Controles de carga en batea, transmisión, tracción y dirección moto */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
               Configuración de Chasis
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">{profile.summary}</p>
 
+            {fullSpec.availableTransmissions.length > 1 && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-xs text-slate-300">Transmisión</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {fullSpec.availableTransmissions.map((tx) => (
+                    <button
+                      key={tx}
+                      id={`tx-${tx}`}
+                      type="button"
+                      onClick={() => setTransmissionMode(tx)}
+                      className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                        transmissionMode === tx
+                          ? 'border-sky-400/60 bg-sky-400/15 text-sky-300'
+                          : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      }`}
+                    >
+                      {tx}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {hasPayloadOptions && (
               <div className="mt-3">
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs text-slate-300">
                   <Weight className="h-3.5 w-3.5 text-amber-400" />
-                  Carga variable ({isMoto ? 'N/A' : profile.category === 'suv' ? 'pasajeros/equipaje' : 'batea'})
+                  Carga variable ({profile.category === 'suv' ? 'pasajeros/equipaje' : 'batea'})
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {profile.payloadOptionsKg.map((kg) => (
@@ -393,14 +570,53 @@ export function AppShell() {
                 </div>
               </div>
             )}
+
+            {isMoto && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-xs text-slate-300">Modo de dirección</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    id="moto-steer-real"
+                    type="button"
+                    onClick={() => setMotoSteeringMode('countersteer_real')}
+                    className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      motoSteeringMode === 'countersteer_real'
+                        ? 'border-rose-400/60 bg-rose-400/15 text-rose-300'
+                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    Contramanillar
+                  </button>
+                  <button
+                    id="moto-steer-assist"
+                    type="button"
+                    onClick={() => setMotoSteeringMode('beginner_assist')}
+                    className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      motoSteeringMode === 'beginner_assist'
+                        ? 'border-sky-400/60 bg-sky-400/15 text-sky-300'
+                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    Asistido
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Estado verificado de subsistemas */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Subsistemas Verificados (M0–M4)
+              Subsistemas Verificados (M0–M5)
             </h3>
             <ul className="space-y-2 text-xs">
+              <li className="flex items-center justify-between text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-amber-400" />
+                  Tráfico IA + Peatones
+                </span>
+                <span className="text-emerald-400 tabular-nums">12 IA + 3 Peatones</span>
+              </li>
               <li className="flex items-center justify-between text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-sky-400" />

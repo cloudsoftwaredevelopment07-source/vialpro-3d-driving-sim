@@ -126,6 +126,8 @@ export interface VehicleSpec {
   accentHex: string;
 }
 
+export type TurnSignalMode = 'none' | 'left' | 'right' | 'hazards';
+
 export interface VehicleTelemetrySnapshot {
   vehicleId: VehicleId;
   x: number;
@@ -156,4 +158,22 @@ export interface VehicleTelemetrySnapshot {
   drawCalls: number;
   dpr: number;
   syncedAtMs: number;
+  turnSignal: TurnSignalMode;
+  turnBlinkOn: boolean;
+  headlightsOn: boolean;
+  inFrictionZone: boolean;
+  clutchEngagement: number;
+  drivelineBindingActive: boolean;
+  stoppieActive: boolean;
+  lowsideFell: boolean;
+  speedLimitKmh: number;
+  headwaySeconds: number;
+  missionElapsedS: number;
+  missionProgressRatio: number;
+  missionCompleted: boolean;
+  faultCounts: { L: number; D: number; E: number };
+  latestFaultMessage: string | null;
+  latestFaultSeverity: 'L' | 'D' | 'E' | null;
+  verdictPassed: boolean;
+  competencyScore: number;
 }
