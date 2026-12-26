@@ -232,7 +232,7 @@
     {
       "id": "M9",
       "title": "Auditoría de Rendimiento (60 FPS), Pulido UX, Pruebas E2E en /browser y Verificación Final de Producción",
-      "status": "not_started",
+      "status": "verified",
       "dependencies": [
         "M8"
       ],
@@ -248,7 +248,7 @@
         "browser 1280x720 (E2E completo, 0 errores consola WebGL/JS)",
         "npm run verify:checkpoint"
       ],
-      "verifiedAt": null
+      "verifiedAt": "2026-12-26T16:08:04Z"
     }
   ]
 }

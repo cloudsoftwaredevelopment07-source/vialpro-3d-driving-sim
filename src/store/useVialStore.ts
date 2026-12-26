@@ -36,6 +36,7 @@ import {
 } from '../core/sim/liveSimState';
 
 export type AppSection =
+  | 'dashboard'
   | 'simulador'
   | 'aula'
   | 'inspeccion'

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity,
   Award,
   Camera,
   Car,
@@ -13,6 +14,7 @@ import {
   Gauge,
   GraduationCap,
   Layers,
+  LayoutDashboard,
   Moon,
   Play,
   PlayCircle,
@@ -40,6 +42,7 @@ import {
 import { HUD_SYNC_INTERVAL_MS, useVialStore, type AppSection } from '../../store/useVialStore';
 import { CertificationCenter } from '../certification/CertificationCenter';
 import { VirtualClassroom } from '../classroom/VirtualClassroom';
+import { DashboardView } from '../dashboard/DashboardView';
 import { DebriefView } from '../debrief/DebriefView';
 import { DrivingHUD } from '../simulator/DrivingHUD';
 import { InspectionLabView } from '../simulator/InspectionLabView';
@@ -49,6 +52,7 @@ import { WheelCalibratorModal } from '../simulator/WheelCalibratorModal';
 import type { CameraMode, RoadZone, TimeOfDay } from '../../types';
 
 const NAV_ITEMS: readonly { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'simulador', label: 'Simulador 3D', icon: Compass },
   { id: 'aula', label: 'Aula Virtual', icon: GraduationCap },
   { id: 'inspeccion', label: 'Inspección', icon: Wrench },
@@ -148,8 +152,8 @@ export function AppShell() {
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Barra superior compacta en una sola fila en 1280x720 y 1440x900 */}
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1440px] flex-nowrap items-center justify-between gap-3 px-4">
-          <div className="flex shrink-0 items-center gap-2.5">
+        <div className="mx-auto flex h-14 max-w-[1440px] flex-nowrap items-center justify-between gap-2 px-4">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-400">
               <Car className="h-4 w-4" />
             </div>
@@ -172,7 +176,7 @@ export function AppShell() {
                   id={`nav-${id}`}
                   type="button"
                   onClick={() => setActiveSection(id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
                     isActive
                       ? 'border border-sky-500/50 bg-sky-500/15 text-sky-300'
                       : 'border border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-200'
@@ -185,21 +189,21 @@ export function AppShell() {
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs tabular-nums">
+          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs tabular-nums">
             <button
               id="open-wheel-calibrator-btn"
               type="button"
               onClick={() => setWheelCalibratorOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/60 hover:text-sky-200"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/60 hover:text-sky-200"
             >
               <Gamepad2 className="h-3.5 w-3.5 text-sky-400" />
               Volante / Mando
             </button>
-            <span className="hidden items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300 xl:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-medium text-emerald-300 xl:inline-flex">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              M8 Certificación
+              M9 Producción
             </span>
-            <span className="hidden items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300 xl:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-slate-300 2xl:inline-flex">
               <Gauge className="h-3.5 w-3.5 text-sky-400" />
               HUD {Math.round(1000 / HUD_SYNC_INTERVAL_MS)} Hz
             </span>
@@ -208,7 +212,11 @@ export function AppShell() {
       </header>
 
       <main className="mx-auto grid max-w-[1440px] grid-cols-1 gap-4 px-4 py-3.5 lg:grid-cols-12">
-        {activeSection === 'aula' ? (
+        {activeSection === 'dashboard' ? (
+          <div className="lg:col-span-12">
+            <DashboardView />
+          </div>
+        ) : activeSection === 'aula' ? (
           <div className="lg:col-span-12">
             <VirtualClassroom />
           </div>
@@ -683,9 +691,16 @@ export function AppShell() {
           {/* Estado verificado de subsistemas */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
             <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Subsistemas Verificados (M0–M8)
+              Subsistemas Verificados (M0–M9)
             </h3>
             <ul className="space-y-2 text-xs">
+              <li className="flex items-center justify-between text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5 text-emerald-400" />
+                  Auditoría 60 FPS + E2E
+                </span>
+                <span className="text-emerald-400 tabular-nums">&lt;150 DC · Vercel OK</span>
+              </li>
               <li className="flex items-center justify-between text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <Award className="h-3.5 w-3.5 text-amber-400" />
