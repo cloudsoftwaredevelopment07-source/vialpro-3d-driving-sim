@@ -219,3 +219,23 @@
   - Los 10 hitos (`M0`–`M9`) quedan en estado `"verified"`. Plataforma **VialPro 3D** lista para despliegue gratuito en Vercel.
 - **Siguiente hito en cola**:
   - Ninguno — proyecto completado (`M0`–`M9` verificados).
+
+### [2026-12-26T16:59:15Z] Release `v1.0.0` — Hardening de Producción (CSP/WASM), Optimización de Chunks, SEO y `README.md`
+- **Sesión / Rol**: Cierre de Ingeniería de Producción `v1.0.0` — Antigravity
+- **Archivos creados / editados**:
+  - Creado: `public/robots.txt` (`User-agent: *` / `Allow: /`).
+  - Editados: `vercel.json` (esquema oficial, HSTS, `Permissions-Policy`, CSP con `'wasm-unsafe-eval'`, `Cache-Control: public, max-age=31536000, immutable` en `/assets/(.*)` y bloqueos `404` preservados antes del SPA rewrite), `vite.config.ts` (`manualChunks` acíclico eliminando `rapier-vendor` vacío), `index.html` (`<meta name="theme-color" content="#020617" />`), `README.md` (documentación completa de flota, currículo, controles, comandos, Vercel Hobby y aviso normativo), `.project-state/DECISIONS.md` (`ADR-015`), `.project-state/PROGRESS_LOG.md`.
+- **Resultados reales de verificación**:
+  - Lockfile: `package-lock.json` rastreado en Git; `npm ls --depth=0` y `npm ci --dry-run` EXIT 0 (`up to date in 1s`).
+  - `npm run verify:checkpoint`: EXIT 0 (`M0`–`M9` en `verified`, 70 archivos en `src/` sin placeholders, `tsc --noEmit` 0 errores, `10` suites / `66/66` tests Vitest aprobados en `16.89s`).
+  - Tamaños finales `dist/assets/` (sin advertencias ni chunks vacíos):
+    - `dist/index.html` `1.12 kB` (gzip `0.59 kB`)
+    - `dist/assets/index-BSuqFHIj.css` `28.65 kB` (gzip `5.93 kB`)
+    - `dist/assets/ui-vendor-DjWWyz7Y.js` `125.58 kB` (gzip `39.06 kB`)
+    - `dist/assets/react-vendor-l7WFQohA.js` `146.10 kB` (gzip `47.17 kB`)
+    - `dist/assets/index-BQ4vml8A.js` **`432.70 kB`** (gzip `126.01 kB`, **< 500 kB**)
+    - `dist/assets/three-vendor-DlP8U_C7.js` `885.83 kB` (gzip `242.71 kB`)
+  - Estáticos confirmados en `dist/`: `dist/404.html`, `dist/favicon.svg`, `dist/index.html`, `dist/robots.txt`, `dist/assets/`.
+  - `vite preview` (`http://127.0.0.1:4173`, `1280x720` y `1440x900`, captura `final_step_12.png`): `ConsoleErrors: []`, `curl -sI` `HTTP/1.1 200 OK` en `/`, `/robots.txt`, `/favicon.svg`, `/404.html`; `<header>` `57 px` en una fila (`M9 Producción` visible); Corolla `64 DC` (`SSF 1.43`), Hilux `+850 kg` noche/lluvia `69 DC` (`SSF 0.99`), CB300R noche/lluvia `67 DC` (`moto-kamm-gauge`); máximo `1` `<canvas>` WebGL simultáneo en `Simulador`, `Inspección` y `Replay 3D`.
+- **Estado de despliegue Vercel**: Ruta B (sin `VERCEL_TOKEN`, sin CLI `vercel` ni deployments en GitHub API). Listo para Fase 5 en cuanto se proporcione la URL corta `https://<proyecto>.vercel.app`.
+

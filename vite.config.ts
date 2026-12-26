@@ -24,12 +24,40 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 1100,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
-          'rapier-vendor': ['@react-three/rapier'],
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('/node_modules/use-sync-external-store/')
+          ) {
+            return 'react-vendor';
+          }
+          if (
+            id.includes('/node_modules/framer-motion/') ||
+            id.includes('/node_modules/lucide-react/') ||
+            id.includes('/node_modules/zustand/') ||
+            id.includes('/node_modules/dexie/')
+          ) {
+            return 'ui-vendor';
+          }
+          if (
+            id.includes('/node_modules/three/') ||
+            id.includes('/node_modules/@react-three/') ||
+            id.includes('/node_modules/@dimforge/rapier3d-compat/') ||
+            id.includes('/node_modules/three-stdlib/') ||
+            id.includes('/node_modules/troika-') ||
+            id.includes('/node_modules/camera-controls/') ||
+            id.includes('/node_modules/maath/') ||
+            id.includes('/node_modules/meshline/')
+          ) {
+            return 'three-vendor';
+          }
+          return undefined;
         },
       },
     },
